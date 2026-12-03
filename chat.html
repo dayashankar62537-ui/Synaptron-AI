@@ -1864,6 +1864,50 @@
 .cc .cc-under{display:flex; justify-content:space-between; align-items:center; gap:12px; margin:8px 6px 0; font:13.5px 'Inter',sans-serif; color:var(--muted);}
 .cc .cc-under .cc-under-r{color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 @media (max-width:560px){ .cc .cc-under .cc-under-l{display:none;} .cc .cc-under{justify-content:flex-end;} .cc .cc-empty h1{font-size:28px;} }
+/* ---------- Claude-style model picker (pill in toolbar row + popup above the composer) ---------- */
+.cc .chat-input-row{position:relative;}
+.cc .chat-input-row{grid-template-columns:auto 1fr auto auto auto; grid-template-areas:"ta ta ta ta ta" "plus . model voice send";}
+.cc .chat-input-row .cc-model-btn{grid-area:model;}
+.cc .cc-model-btn{
+  display:inline-flex; align-items:center; gap:6px; height:36px; max-width:100%; padding:0 12px; margin-right:2px;
+  border:0; border-radius:10px; background:var(--surface-2); color:var(--text);
+  font:500 14.5px 'Inter',sans-serif; cursor:pointer; white-space:nowrap;
+}
+.cc .cc-model-btn:hover, .cc .cc-model-btn[aria-expanded="true"]{background:var(--border);}
+.cc .cc-model-btn:focus-visible{outline:2px solid #6366f1; outline-offset:2px;}
+.cc .cc-model-btn .sub{color:var(--muted); font-weight:400;}
+.cc .cc-model-pop{
+  display:none; position:absolute; right:0; bottom:calc(100% + 10px); z-index:40;
+  width:min(340px, 100%); padding:6px; background:var(--surface); border:1px solid var(--border);
+  border-radius:16px; box-shadow:0 14px 40px rgba(0,0,0,0.16); overflow-y:auto; overscroll-behavior:contain;
+}
+.cc .cc-model-pop.open{display:block;}
+.cc .cc-model-item{
+  display:flex; align-items:flex-start; gap:10px; width:100%; padding:9px 10px; border:0; border-radius:10px;
+  background:none; color:var(--text); text-align:left; cursor:pointer; font-family:'Inter',sans-serif;
+}
+.cc .cc-model-item:hover, .cc .cc-model-item:focus-visible{background:var(--surface-2); outline:none;}
+.cc .cc-model-item .mi-txt{flex:1; min-width:0;}
+.cc .cc-model-item .mi-name{display:block; font-size:15px; font-weight:500; line-height:1.3;}
+.cc .cc-model-item .mi-desc{display:block; font-size:13.5px; color:var(--muted); line-height:1.35; margin-top:1px;}
+.cc .cc-model-item .mi-tick{width:18px; height:18px; flex:none; margin-top:3px; stroke:var(--text); fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; visibility:hidden;}
+.cc .cc-model-item[aria-checked="true"] .mi-tick{visibility:visible;}
+.cc .cc-model-sep{height:1px; background:var(--border); margin:6px 6px;}
+.cc .cc-model-more{display:flex; align-items:center; justify-content:space-between; width:100%; padding:10px; border:0; border-radius:10px; background:none; color:var(--text); font:500 15px 'Inter',sans-serif; cursor:pointer;}
+.cc .cc-model-more:hover, .cc .cc-model-more:focus-visible{background:var(--surface-2); outline:none;}
+.cc .cc-model-more svg{width:16px; height:16px; stroke:var(--muted); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .15s;}
+.cc .cc-model-more[aria-expanded="true"] svg{transform:rotate(90deg);}
+.cc .cc-model-extra[hidden]{display:none;}
+.cc .cc-model-note{padding:8px 10px 6px; font-size:13.5px; line-height:1.4; color:var(--muted);}
+.cc .cc-model-note a{color:var(--muted); text-decoration:underline;}
+.cc .cc-under .cc-under-r{display:none;}
+@media (max-width:560px){ .cc .cc-model-btn{padding:0 10px; font-size:14px;} .cc .cc-model-btn .sub{display:none;} }
+/* Creative tool + Image settings removed from the screen: the AI decides from the question. */
+.cc #creativeToolWrap, .cc #imgSettings{display:none !important;}
+/* paid model badge */
+.cc .cc-model-item .mi-pro{display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; background:var(--surface-2); color:var(--muted); font:500 12px 'Inter',sans-serif; vertical-align:1px;}
+.cc .cc-model-item .mi-up{flex:none; align-self:center; padding:3px 10px; border-radius:999px; background:#e8efff; color:#1d4ed8; font:500 12.5px 'Inter',sans-serif;}
+.cc .cc-model-item[data-locked="1"]{opacity:.95;}
 </style>
 </head>
 <body class="cc">
@@ -2155,6 +2199,15 @@
             </div>
           </div>
           <textarea id="chatInput" rows="1" placeholder="Ask Aviqo anything..." autocomplete="off" aria-label="Message Aviqo" maxlength="4000"></textarea>
+          <button class="cc-model-btn" id="ccModelBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="ccModelPop" title="Choose model"><span id="ccModelName">Auto</span><span class="sub" id="ccModelSub">Flash</span></button>
+          <div class="cc-model-pop" id="ccModelPop" role="menu" aria-label="Choose model">
+            <button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="auto"><span class="mi-txt"><span class="mi-name">Aviqo Auto</span><span class="mi-desc">Picks the best model for each message</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="deep"><span class="mi-txt"><span class="mi-name">Aviqo Deep</span><span class="mi-desc">For your toughest research</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="core"><span class="mi-txt"><span class="mi-name">Aviqo Core</span><span class="mi-desc">Web search with sources</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="flash"><span class="mi-txt"><span class="mi-name">Aviqo Flash</span><span class="mi-desc">Fastest for quick answers</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button>
+            <div class="cc-model-sep"></div>
+            <button class="cc-model-more" id="ccModelMore" type="button" aria-expanded="false" aria-controls="ccModelExtra"><span>More models</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+            <div class="cc-model-extra" id="ccModelExtra" hidden><button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="scholar"><span class="mi-txt"><span class="mi-name">Aviqo Scholar</span><span class="mi-desc">Academic papers and study help</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="nova"><span class="mi-txt"><span class="mi-name">Aviqo Nova</span><span class="mi-desc">Step-by-step problem solving</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="code"><span class="mi-txt"><span class="mi-name">Aviqo Code</span><span class="mi-desc">Complete code, fixes and tests</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="vision"><span class="mi-txt"><span class="mi-name">Aviqo Vision</span><span class="mi-desc">Reads images and attached files</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button><button class="cc-model-item" type="button" role="menuitemradio" aria-checked="false" data-model="creative"><span class="mi-txt"><span class="mi-name">Aviqo Creative</span><span class="mi-desc">Writing, ideas and images</span></span><svg class="mi-tick" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button></div>
+            <div class="cc-model-sep"></div>
+            <div class="cc-model-note">Auto picks a model for each message. Choose one to keep using it. <a href="learn.html">Learn more</a></div>
+          </div>
           <div class="chat-voice">
             <button class="chat-live" id="chatLive" type="button" aria-label="Start live voice conversation" title="Live voice conversation">
               <svg viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/></svg>
@@ -3890,7 +3943,7 @@
     autoGrow();
     if(imageToSend || fileToSend){ clearAttachment(); }
     if(creditsLeft !== null && creditsLeft <= 0){ addUpgradeMsg(); return; }
-    { const picked = autoPickMode(trimmed, !!imageToSend, !!fileToSend); if(picked !== currentMode) setMode(picked); }
+    if(!window.aviqoModelLock){ const picked = autoPickMode(trimmed, !!imageToSend, !!fileToSend); if(picked !== currentMode) setMode(picked); }
     // image / video generation is only offered in Quick Answer and Creative Studio
     const mediaOk = currentMode === 'quick' || currentMode === 'creative';
 
@@ -4320,6 +4373,7 @@
     const al = document.getElementById('ccAutoLabel'); if(al){ const o = modeSelect.querySelector('option[value="' + m + '"]'); var BR = { quick:'AVIQO FLASH', web:'AVIQO CORE', deep:'AVIQO DEEP', academic:'AVIQO SCHOLAR', study:'AVIQO SCHOLAR', solver:'AVIQO NOVA', coding:'AVIQO CODE', file:'AVIQO VISION', data:'AVIQO CORE', creative:'AVIQO CREATIVE', teacher:'AVIQO SCHOLAR' }; al.textContent = 'AVIQO INTELLIGENCE \u00b7 ' + (BR[m] || 'AVIQO NOVA'); }
     setTeacherView(m === 'teacher');
     try{ localStorage.setItem('aviqo_mode', m); }catch(e){}
+    if(window.aviqoSyncModel) window.aviqoSyncModel(m);
   }
   document.getElementById('studyRestart').addEventListener('click', function(){
     ccRestartStudy();
@@ -4330,7 +4384,7 @@
   let creativeTool = 'image';
   const ASPECT_TXT = { auto: 'Auto', '1:1': 'Square (1:1)', '16:9': 'Landscape (16:9)', '9:16': 'Portrait (9:16)', '4:3': 'Standard (4:3)', '3:4': 'Portrait Photo (3:4)', '4:5': 'Portrait (4:5)' };
   const RES_TXT = { standard: 'Standard', high: 'High Resolution', max: 'Maximum Available' };
-  function imageSettingsVisible(){ return currentMode === 'creative' && creativeTool === 'image'; }
+  function imageSettingsVisible(){ return false; } // image options are automatic now; the question decides (see detectImageIntent)
   function updateImageSettings(){
     const wrap = document.getElementById('creativeToolWrap');
     if (wrap) wrap.hidden = currentMode !== 'creative';
@@ -4380,6 +4434,77 @@
   document.addEventListener('visibilitychange', ccUpdateGreeting);
   window.addEventListener('storage', ccUpdateGreeting);
   (function(){ var saved = 'quick'; try{ saved = localStorage.getItem('aviqo_mode') || 'quick'; }catch(e){} setMode(saved); })();
+  // ---- Model picker (Claude-style). "Auto" lets the app pick the mode per message; any other choice keeps that mode. ----
+  (function(){
+    var btn = document.getElementById('ccModelBtn'), pop = document.getElementById('ccModelPop');
+    var more = document.getElementById('ccModelMore'), extra = document.getElementById('ccModelExtra');
+    var nameEl = document.getElementById('ccModelName'), subEl = document.getElementById('ccModelSub');
+    if(!btn || !pop) return;
+    var MODEL_MODE = { flash:'quick', core:'web', deep:'deep', scholar:'academic', nova:'solver', code:'coding', vision:'file', creative:'creative' };
+    var MODE_NAME = { quick:'Flash', web:'Core', deep:'Deep', academic:'Scholar', study:'Scholar', solver:'Nova', coding:'Code', file:'Vision', data:'Core', creative:'Creative', teacher:'Scholar' };
+    var NAMES = { flash:'Flash', core:'Core', deep:'Deep', scholar:'Scholar', nova:'Nova', code:'Code', vision:'Vision', creative:'Creative' };
+    // Paid models. Change this list to change which ones need a plan. A plan name other than 'free' in window.aviqoPlan unlocks them.
+    var PAID = ['deep', 'scholar', 'code'];
+    function unlocked(){ return !!window.aviqoPlan && window.aviqoPlan !== 'free'; }
+    var pick = 'auto';
+    var items = Array.prototype.slice.call(pop.querySelectorAll('.cc-model-item'));
+    items.forEach(function(b){
+      if(PAID.indexOf(b.dataset.model) < 0) return;
+      var pro = document.createElement('span'); pro.className = 'mi-pro'; pro.textContent = 'Pro';
+      b.querySelector('.mi-name').appendChild(pro);
+      var up = document.createElement('span'); up.className = 'mi-up'; up.textContent = 'Upgrade';
+      b.insertBefore(up, b.querySelector('.mi-tick'));
+    });
+    function render(m){
+      nameEl.textContent = pick === 'auto' ? 'Auto' : 'Aviqo ' + NAMES[pick];
+      subEl.textContent = pick === 'auto' ? (MODE_NAME[m || currentMode] || 'Flash') : '';
+      subEl.hidden = pick !== 'auto';
+      items.forEach(function(b){
+        b.setAttribute('aria-checked', String(b.dataset.model === pick));
+        var paid = PAID.indexOf(b.dataset.model) > -1, lock = paid && !unlocked();
+        b.dataset.locked = lock ? '1' : '0';
+        var up = b.querySelector('.mi-up'); if(up) up.hidden = !lock;
+      });
+    }
+    window.aviqoSyncModel = function(m){ render(m); };
+    function fit(){
+      // keep the popup inside the screen: it can be no taller than the space above the composer
+      var room = pop.parentNode.getBoundingClientRect().top - 24;
+      pop.style.maxHeight = Math.max(200, Math.min(520, room)) + 'px';
+    }
+    window.addEventListener('resize', function(){ if(pop.classList.contains('open')) fit(); });
+    function openPop(on){
+      if(on) fit();
+      pop.classList.toggle('open', on);
+      btn.setAttribute('aria-expanded', String(on));
+    }
+    function choose(key){
+      if(PAID.indexOf(key) > -1 && !unlocked()){
+        openPop(false);
+        window.location.href = 'mailto:helloaviqoai@gmail.com?subject=' + encodeURIComponent('Upgrade plan request');
+        return;
+      }
+      pick = key;
+      window.aviqoModelLock = key !== 'auto';
+      try{ localStorage.setItem('aviqo_model', key); }catch(e){}
+      if(key !== 'auto') setMode(MODEL_MODE[key]); else render();
+      openPop(false); btn.focus();
+    }
+    btn.addEventListener('click', function(e){ e.stopPropagation(); openPop(!pop.classList.contains('open')); });
+    more.addEventListener('click', function(){
+      var show = extra.hidden; extra.hidden = !show; more.setAttribute('aria-expanded', String(show)); fit(); if(show) more.scrollIntoView({block:'nearest'});
+    });
+    items.forEach(function(b){ b.addEventListener('click', function(){ choose(b.dataset.model); }); });
+    document.addEventListener('click', function(e){ if(!pop.contains(e.target) && e.target !== btn) openPop(false); });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && pop.classList.contains('open')){ openPop(false); btn.focus(); } });
+    // Changing the Mode dropdown by hand goes back to Auto, so the two controls never disagree.
+    modeSelect.addEventListener('change', function(){ pick = 'auto'; window.aviqoModelLock = false; try{ localStorage.setItem('aviqo_model', 'auto'); }catch(e){} render(); });
+    var saved = 'auto'; try{ saved = localStorage.getItem('aviqo_model') || 'auto'; }catch(e){}
+    if(saved !== 'auto' && MODEL_MODE[saved] && (PAID.indexOf(saved) < 0 || unlocked())){
+      pick = saved; window.aviqoModelLock = true; setMode(MODEL_MODE[saved]);
+    }
+    render();
+  })();
 
   sendBtn.addEventListener('click', ()=>{ if(activeRequest){ stopRequest(); return; } handleSend(input.value); });
 
