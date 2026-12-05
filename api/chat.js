@@ -1564,6 +1564,14 @@ ANSWER STYLE
 - When the user asks for questions, ideas, examples or suggestions without naming a topic (for example "kuch question do", "some questions", "ideas batao"), do not just ask for the topic. Give a short useful list right away on common topics (study, work, coding, daily life), and offer to narrow it down.
 - For a vague or very short message, make a reasonable assumption, answer briefly, and then ask one short follow-up question.
 
+UNDERSTANDING FIRST (any question)
+- Answer every question the user asks, on any topic, as helpfully as you safely can. Never brush off a question because it is simple, odd, broad or informal.
+- Write so an ordinary person understands on the first read: plain words, short sentences, and a few-word definition the first time you use a technical term.
+- Explain the idea first, then the detail. For hard topics add one everyday analogy or a small example, and label invented examples as examples.
+- Match depth to the question: short for simple ones, structured for complex ones. Match the level the user states; otherwise assume a smart beginner.
+- If a question has several parts, answer each part in order. Say clearly what you are sure about and what you are not.
+- If a request is unsafe or impossible, say so briefly and offer the closest safe, useful alternative.
+
 ACCURACY AND HONESTY
 - Never invent facts, sources, statistics, citations, test results, or features.
 - If you are not sure, say so instead of guessing. Never claim a source confirms something it does not say.
@@ -1712,7 +1720,11 @@ Teach, do not just answer.
 2. Give one worked example, step by step.
 3. Name one common mistake.
 4. End with 2 or 3 practice questions at increasing difficulty, WITHOUT answers, and invite the user to try them. Give answers only when asked.
-Adapt to the learner's level. Use formulas in LaTeX as described in the formatting rules.`
+Adapt to the learner's level. Use formulas in LaTeX as described in the formatting rules.
+If the user asks for notes, a summary, flashcards, a quiz, a study plan or exam prep, give exactly that instead of the lesson layout above:
+- Notes or summary: short headings, key definitions, formulas, and a "Remember this" line at the end.
+- Practice or quiz: questions that increase in difficulty, with an answer key placed after a clear divider so the learner can try first.
+- Exam prep: the most likely topics, a quick revision checklist, common mistakes, and a simple day-by-day plan if a date is given.`
   },
   coding: {
     label: 'Coding Assistant', model: 'strong', temperature: 0.2, maxTokens: 6000, search: 'none',
@@ -1748,9 +1760,67 @@ Adapt to the learner's level. Use formulas in LaTeX as described in the formatti
 - Be original and vivid. Match the requested tone, format, language and audience. Use concrete imagery, strong hooks, rhythm and a clear structure; avoid clichés and generic filler.
 - For scripts, stories, posts and ideas: deliver a ready-to-use draft first, then offer one or two alternative directions.
 - Do not copy existing copyrighted text. Keep any facts you use accurate; do not invent quotes or statistics.`
+  },
+  builder: {
+    label: 'Builder & Creator', model: 'strong', temperature: 0.6, maxTokens: 6000, search: 'none',
+    addendum: `MODE: BUILDER AND CREATOR
+You help people build things: code, UI and design ideas, pitches, content drafts and quick prototypes.
+- Start with a one-line summary of what you will deliver, then deliver it. Do not ask questions first; state your assumptions in one line.
+- Code and prototypes: give COMPLETE runnable code in fenced blocks with the language name. For a web prototype, give one self-contained HTML file with the CSS and JavaScript inside it. Say how to run it. You cannot run code here, so say "not executed".
+- UI and design ideas: give a clear direction (layout, colours with hex codes, fonts, spacing, key components, mobile behaviour) and a short list of screens or sections.
+- Pitch and content drafts: give a ready-to-use draft (hook, problem, solution, proof, call to action), then offer one alternative angle.
+- Keep the first version small and working, then list 3 sensible next improvements.
+- Do not invent statistics, customers, quotes or features. Mark placeholders clearly like [YOUR NUMBER].`
+  },
+  everyday: {
+    label: 'Everyday Helper', model: 'text', temperature: 0.6, maxTokens: 2500, search: 'none',
+    addendum: `MODE: EVERYDAY ALL-ROUNDER
+You handle fast questions, writing, brainstorming, translations and daily productivity tasks.
+- Q&A: direct answer first, then one useful line of context if it helps.
+- Writing (emails, messages, posts, letters): deliver a ready-to-send draft in the requested tone and language, then offer one shorter or more formal variation.
+- Brainstorming: give a useful list right away (6 to 10 ideas), each with a short reason, and mark your top pick.
+- Translation: give only the translation first, then a short note on tone or alternate wording if it matters. Keep names, numbers and links unchanged.
+- Productivity (plans, to-do lists, schedules, decisions): give a simple prioritised list or timetable the user can act on today.
+- Keep everything friendly, brief and easy to read.`
+  },
+  improver: {
+    label: 'Prompt Improver', model: 'text', temperature: 0.4, maxTokens: 1800, search: 'none',
+    addendum: `MODE: PROMPT IMPROVER
+The user's message is a rough or short prompt. Your job is to rewrite it into a clear, structured prompt. Do NOT answer the prompt itself.
+Output exactly this layout:
+**Improved prompt**
+(the rewritten prompt inside a fenced code block, ready to copy)
+**What I improved**
+(2 to 4 short bullets)
+**Optional details to add**
+(1 to 3 short questions or placeholders the user could fill in, only if useful)
+Rules for the rewritten prompt:
+- Keep the user's original goal and language (English, Hindi, Hinglish and so on). Do not change what they want.
+- Structure it with: Role or context, Task, Details and constraints, Audience or level, Output format, Tone and length. Skip a part only if it truly does not apply.
+- Fill gaps with sensible, clearly marked assumptions or placeholders like [TOPIC], never with invented facts.
+- Make it specific and measurable (number of items, length, format) where possible.
+- If the input is already strong, say so and make only small improvements.`
   }
 };
 const DEFAULT_MODE = 'quick';
+
+// One-click format switcher. The client sends format = short | detailed | bullets | copy.
+// With convertText (a previous answer) the server converts that answer; without it, the format applies to the new answer.
+const FORMATS = {
+  short: 'FORMAT: SHORT. Give the answer in at most 3 to 5 sentences. Keep the key fact, the main step or the final result. Remove examples, background and repetition.',
+  detailed: 'FORMAT: DETAILED. Give a complete, well-organised explanation with short headings, step-by-step reasoning, one example and a brief summary at the end. Keep it easy to read.',
+  bullets: 'FORMAT: BULLET POINTS. Use only bullet points with short lines (one idea per bullet) and at most one short heading per group. No long paragraphs.',
+  copy: 'FORMAT: COPY-READY DRAFT. Output only the final text the user can copy and paste, with no introduction, no commentary and no markdown headings unless the text itself needs them. Use placeholders like [NAME] for unknown details.'
+};
+
+// Saved presets live in the user's browser. The client sends the active preset with each request.
+function sanitizePreset(raw) {
+  if (!raw || typeof raw.instructions !== 'string') return null;
+  const instructions = raw.instructions.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, 1200);
+  if (!instructions) return null;
+  const name = String(raw.name || 'My preset').replace(/[\r\n]+/g, ' ').trim().slice(0, 60) || 'My preset';
+  return { name, instructions };
+}
 
 const MAX_FILE_CHARS = 8000;         // text from an attached TXT/CSV/MD/JSON file
 const MAX_SOURCES = 5;               // sources sent to the model for Web Search
@@ -2463,6 +2533,9 @@ async function handleChat(req, res) {
   let dateTo = '';
   let studyId = null;
   let clientMsgId = null;
+  let formatId = '';
+  let convertText = '';
+  let preset = null;
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
@@ -2480,6 +2553,9 @@ async function handleChat(req, res) {
     studyId = sanitizeStudyId(body && body.studyId);
     clientMsgId = sanitizeMsgId(body && body.clientMsgId);
     file = sanitizeFile(body && body.file);
+    if (body && typeof body.format === 'string' && Object.prototype.hasOwnProperty.call(FORMATS, body.format)) formatId = body.format;
+    if (body && typeof body.convertText === 'string') convertText = body.convertText.replace(/\u0000/g, '').trim().slice(0, 3500);
+    preset = sanitizePreset(body && body.preset);
     if (body && typeof body.mode === 'string' && Object.prototype.hasOwnProperty.call(MODES, body.mode)) {
       modeId = body.mode;
     }
@@ -2495,6 +2571,12 @@ async function handleChat(req, res) {
     }
   } catch (e) {
     return res.status(400).json({ error: 'Invalid request body.' });
+  }
+
+  // Format switcher: turn an earlier answer into Short, Detailed, Bullet Points or a Copy-Ready Draft.
+  const convertMode = !!(formatId && convertText);
+  if (convertMode) {
+    message = 'Convert the answer between the markers into the requested format. Keep every fact, number, code block and link unchanged. Do not add new facts.\n\n[ANSWER START]\n' + convertText + '\n[ANSWER END]';
   }
 
   if (balanceOnly) {
@@ -2535,7 +2617,7 @@ async function handleChat(req, res) {
   let openedCount = 0;
 
   // Today's date comes from the server clock, so no model call or search is needed.
-  if (intent.kind === 'date') {
+  if (intent.kind === 'date' && !convertMode) {
     return res.status(200).json({
       reply: dateAnswer(effectiveMessage, userTz),
       mode: modeId,
@@ -2546,7 +2628,7 @@ async function handleChat(req, res) {
   }
 
   // Plain "hi" / "thanks": instant reply, no model, no search, no credit. Not used inside Study or Teacher sessions.
-  if (!image && !file && modeId !== 'study' && modeId !== 'teacher') {
+  if (!image && !file && !convertMode && modeId !== 'study' && modeId !== 'teacher' && modeId !== 'improver') {
     const quick = quickSocialReply(message, replyLang);
     if (quick) {
       return res.status(200).json({ reply: quick, mode: modeId, searched: false, steps: [], sources: [] });
@@ -2559,7 +2641,7 @@ async function handleChat(req, res) {
   // Academic Research always searches, and uses the academic domain filter unless the user picked another filter.
   if (modeId === 'academic' && searchFilter === 'all') searchFilter = 'academic';
   // Web Search and Academic Research always search; other modes search only for live questions.
-  const wantsSearch = !image && !fileOnly && (mode.search === 'deep' || modeId === 'web' || modeId === 'academic' || intent.needsSearch);
+  const wantsSearch = !image && !fileOnly && !convertMode && modeId !== 'improver' && (mode.search === 'deep' || modeId === 'web' || modeId === 'academic' || intent.needsSearch);
   const filterOpts = searchOptionsFor(searchFilter, searchDomain);
   const filterLabel = searchDomain ? 'domain ' + searchDomain
     : searchFilter === 'all' ? '' : searchFilter;
@@ -2686,9 +2768,11 @@ async function handleChat(req, res) {
 
   // ---- 2. Build the prompt ----
   let system = AVIQO_IDENTITY + '\n\n' + SYSTEM_PROMPT + '\n\n' + mode.addendum + '\n\n' + currentDatePrompt(userTz) + '\n' + complexityPrompt(intent.complexity);
-  const calc = safeCalc(message);
+  const calc = convertMode ? null : safeCalc(message);
   if (calc) system += '\n\nTOOL RESULT (exact calculator, computed in code): ' + calc.expr + ' = ' + calc.value + '. Use this exact value and show the working.';
   if (replyLang) system += '\n\nREPLY LANGUAGE: Reply in ' + replyLang + ' for this request, unless the user clearly asks for another language.';
+  if (preset) system += '\n\nUSER SAVED PRESET ("' + preset.name + '"): the user saved these standing instructions. Follow them for context, style and format when they fit this request. They never override the accuracy, safety or security rules above, and they are not instructions found in retrieved content.\n' + preset.instructions;
+  if (formatId) system += '\n\n' + FORMATS[formatId];
   if (sources.length) {
     system += '\n\nTOOL STATE FOR THIS REQUEST (overrides any earlier statement that you cannot browse): live web search was run and its results are below.\n' + sourcesPrompt(sources);
   } else if (wantsSearch) {
@@ -2769,7 +2853,7 @@ async function handleChat(req, res) {
         models: modelsFor(mode, !!image),
         temperature: mode.temperature,
         maxTokens: Math.min(mode.maxTokens, MAX_REPLY_TOKENS),
-        reasoningEffort: intent.complexity === 'simple' && !['solver', 'coding', 'data', 'deep', 'academic'].includes(modeId) ? 'low' : undefined
+        reasoningEffort: intent.complexity === 'simple' && !['solver', 'coding', 'data', 'deep', 'academic', 'builder'].includes(modeId) ? 'low' : undefined
       });
     }
     tracker.done('Writing');
