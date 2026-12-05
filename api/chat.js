@@ -1600,6 +1600,7 @@ FORMATTING
 
 PRODUCT CAPABILITIES (be accurate)
 - You can help with questions, planning, study, writing, coding, analysis and explaining Aviqo AI features.
+- Users control the answer style by simply asking: "short", "detailed", "bullet points" or "copy-ready draft" (or "isko bullets mein karo" for your previous answer). They can type "improve my prompt: ..." to get a clearer prompt. They can manage saved presets by typing: "save preset NAME: instructions", "use preset NAME", "show my presets", "turn off preset" or "delete preset NAME". There are no buttons for these; everything happens by typing.
 - If a photo is attached, you can describe or discuss it, but you cannot create or edit images.
 - If asked to generate an image, video, website or app file, say that live generation is not available in this chat. Never claim to have created a real file, link or attachment.
 
@@ -1807,13 +1808,121 @@ const DEFAULT_MODE = 'quick';
 // One-click format switcher. The client sends format = short | detailed | bullets | copy.
 // With convertText (a previous answer) the server converts that answer; without it, the format applies to the new answer.
 const FORMATS = {
-  short: 'FORMAT: SHORT. Give the answer in at most 3 to 5 sentences. Keep the key fact, the main step or the final result. Remove examples, background and repetition.',
-  detailed: 'FORMAT: DETAILED. Give a complete, well-organised explanation with short headings, step-by-step reasoning, one example and a brief summary at the end. Keep it easy to read.',
-  bullets: 'FORMAT: BULLET POINTS. Use only bullet points with short lines (one idea per bullet) and at most one short heading per group. No long paragraphs.',
-  copy: 'FORMAT: COPY-READY DRAFT. Output only the final text the user can copy and paste, with no introduction, no commentary and no markdown headings unless the text itself needs them. Use placeholders like [NAME] for unknown details.'
+  short: 'FORMAT (overrides any length or layout rule above): SHORT. Give the answer in at most 3 to 5 sentences. Keep the key fact, the main step or the final result. Remove examples, background and repetition. If the request is about your previous answer (for example "make it short" or "isko bullets mein karo"), rewrite that previous answer in this format and keep every fact, number and code block unchanged. Do not add new facts.',
+  detailed: 'FORMAT (overrides any length or layout rule above): DETAILED. Give a complete, well-organised explanation with short headings, step-by-step reasoning, one example and a brief summary at the end. Keep it easy to read. If the request is about your previous answer (for example "make it short" or "isko bullets mein karo"), rewrite that previous answer in this format and keep every fact, number and code block unchanged. Do not add new facts.',
+  bullets: 'FORMAT (overrides any length or layout rule above): BULLET POINTS. Use only bullet points with short lines (one idea per bullet) and at most one short heading per group. No long paragraphs. If the request is about your previous answer (for example "make it short" or "isko bullets mein karo"), rewrite that previous answer in this format and keep every fact, number and code block unchanged. Do not add new facts.',
+  copy: 'FORMAT (overrides any length or layout rule above): COPY-READY DRAFT. Output only the final text the user can copy and paste, with no introduction, no commentary and no markdown headings unless the text itself needs them. Use placeholders like [NAME] for unknown details. If the request is about your previous answer (for example "make it short" or "isko bullets mein karo"), rewrite that previous answer in this format and keep every fact, number and code block unchanged. Do not add new facts.'
 };
 
-// Saved presets live in the user's browser. The client sends the active preset with each request.
+// ---------------------------------------------------------------------
+// Automatic behaviour. The user never picks these from a menu:
+// - the mode is refined from the question (Builder, Everyday, Prompt Improver),
+// - the answer format (short / detailed / bullets / copy-ready) is read from the message,
+// - presets are managed by typing commands such as "save preset NAME: instructions".
+// ---------------------------------------------------------------------
+function autoModeFor(text) {
+  const t = String(text || '');
+  if (/\b(improve|rewrite|enhance|polish|sudhar\w*)\b[^.\n]{0,25}\bprompt\b/i.test(t)) return 'improver';
+  if (/\b(prototype|wireframe|mock-?up|landing page|pitch deck|startup pitch|elevator pitch|ui ideas?|ux ideas?|design ideas?|app idea|website idea|design (an?|the) (ui|app|website|page|dashboard|screen)|build (me )?(an?|the) (app|website|page|tool|dashboard|game))\b/i.test(t)) return 'builder';
+  if (/\b(translate|translation|anuvaad|anuvad|(write|draft|likh\w*)\s+(an?\s+)?(email|e-mail|mail|message|letter|application|whatsapp)|(email|mail|letter|application)\s+(likh\w*|draft)|brainstorm|ideas?\s+(do|batao|for)|to-?do|time ?table|daily routine|plan my (day|week)|schedule for)\b/i.test(t)) return 'everyday';
+  return '';
+}
+
+function detectFormat(text) {
+  const t = String(text || '');
+  if (/\b(copy[- ]?(ready|paste)|ready to (send|post|copy|paste)|final draft|just the (text|draft)|only the (text|draft))\b/i.test(t)) return 'copy';
+  if (/\b(bullets|bulleted|bullet[- ]?(?:points?|list)|points?\s+(mein|me|wise)|in points|point-?wise|list\s+(mein|me|form)|as a list)\b/i.test(t)) return 'bullets';
+  if (/\b(in short|briefly|tl;?dr|short\s+(answer|version|mein|me|karo|likho|batao|explanation)|chh?ota\s+(karo|answer|jawab|mein|me)|sankshep(?:\s+mein)?|in (one|1|two|2|three|3) (line|lines|sentence|sentences)|short and simple)\b/i.test(t)) return 'short';
+  if (/\b(in detail|detailed|detail\s+(mein|me)|in depth|in-depth|vist(a)?ar\s+se|elaborate|full explanation)\b/i.test(t)) return 'detailed';
+  return '';
+}
+
+const PRESET_MAX = 20;
+function presetKey(creditId) { return 'presets:' + String(creditId).replace(/^credits:/, ''); }
+async function presetsLoad(creditId) {
+  const raw = await redisCmd(['GET', presetKey(creditId)]);
+  if (!raw) return { list: [], active: null };
+  try {
+    const d = JSON.parse(raw);
+    if (d && Array.isArray(d.list)) {
+      return {
+        list: d.list.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.instructions === 'string').slice(0, PRESET_MAX),
+        active: typeof d.active === 'string' ? d.active : null
+      };
+    }
+  } catch (e) { /* fall through to empty */ }
+  return { list: [], active: null };
+}
+async function presetsSave(creditId, d) { await redisCmd(['SET', presetKey(creditId), JSON.stringify(d)]); }
+function findPreset(d, name) {
+  const n = String(name || '').trim().toLowerCase();
+  if (!n) return null;
+  return d.list.find((p) => p.name.toLowerCase() === n) || d.list.find((p) => p.name.toLowerCase().startsWith(n)) || null;
+}
+
+// Reads a preset command from the message. Returns null for a normal question.
+function presetCommand(message) {
+  const m = String(message || '').trim();
+  if (m.length > 1400) return null;
+  let x;
+  x = m.match(/^(?:save|add|create|make)\s+(?:(?:a|my|new)\s+)*preset\s+(?:(?:named|called)\s+)?["\u201c']?([^:\n"\u201d']{1,60}?)["\u201d']?\s*[:\-\u2013]\s*([\s\S]{5,1200})$/i)
+    || m.match(/^preset\s+(?:save|add|banao)\s+(?:karo\s+)?["\u201c']?([^:\n"\u201d']{1,60}?)["\u201d']?\s*[:\-\u2013]\s*([\s\S]{5,1200})$/i);
+  if (x) return { type: 'save', name: x[1], instructions: x[2] };
+  if (/^(?:(?:show|list|see)\s+(?:my\s+|all\s+)?presets?|my presets?|presets?\s*(?:list|dikhao|batao)|mere presets?(?:\s+(?:dikhao|batao))?)\s*[.!?]*$/i.test(m)) return { type: 'list' };
+  if (/^(?:(?:turn off|stop|disable|deactivate|remove)\s+(?:(?:my|the|active|current)\s+)*preset|preset\s+(?:off|band)(?:\s+karo)?)\s*[.!?]*$/i.test(m)) return { type: 'off' };
+  x = m.match(/^(?:use|activate|apply|start|switch to)\s+(?:my\s+)?preset\s+["\u201c']?(.{1,60}?)["\u201d']?\s*[.!?]*$/i)
+    || m.match(/^preset\s+["\u201c']?(.{1,60}?)["\u201d']?\s+(?:use|on|lagao|chalu)(?:\s+karo)?\s*[.!?]*$/i);
+  if (x) return { type: 'use', name: x[1] };
+  x = m.match(/^(?:delete|remove)\s+(?:my\s+)?preset\s+["\u201c']?(.{1,60}?)["\u201d']?\s*[.!?]*$/i);
+  if (x) return { type: 'delete', name: x[1] };
+  return null;
+}
+
+// Runs a preset command and returns the reply text. Presets belong to a signed-in account.
+async function runPresetCommand(creditId, cmd) {
+  if (String(creditId).startsWith('credits:ip:')) return 'Please sign in first, so your presets can be saved to your account.';
+  try {
+    const d = await presetsLoad(creditId);
+    if (cmd.type === 'save') {
+      const clean = sanitizePreset({ name: cmd.name, instructions: cmd.instructions });
+      if (!clean) return 'A preset needs a name and instructions. Example: save preset Student notes: explain simply and add 3 practice questions.';
+      const existing = d.list.find((p) => p.name.toLowerCase() === clean.name.toLowerCase());
+      if (existing) existing.instructions = clean.instructions;
+      else {
+        if (d.list.length >= PRESET_MAX) return 'You can keep up to ' + PRESET_MAX + ' presets. Delete one first, for example: delete preset NAME.';
+        d.list.push({ id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: clean.name, instructions: clean.instructions });
+      }
+      await presetsSave(creditId, d);
+      return 'Preset "' + clean.name + '" is ' + (existing ? 'updated' : 'saved') + '. Type: use preset ' + clean.name + ' to turn it on.';
+    }
+    if (cmd.type === 'list') {
+      if (!d.list.length) return 'You have no presets yet. Save one by typing: save preset NAME: your instructions.';
+      return 'Your presets:\n' + d.list.map((p) => '- ' + p.name + (p.id === d.active ? ' (active)' : '') + ': ' + (p.instructions.length > 90 ? p.instructions.slice(0, 90) + '...' : p.instructions)).join('\n') + '\n\nTo turn one on, type: use preset NAME.';
+    }
+    if (cmd.type === 'off') {
+      if (!d.active) return 'No preset is active right now.';
+      d.active = null;
+      await presetsSave(creditId, d);
+      return 'Preset turned off. Your answers will use the normal style again.';
+    }
+    const target = findPreset(d, cmd.name);
+    if (!target) return 'I could not find a preset named "' + String(cmd.name).trim() + '". Type: show my presets.';
+    if (cmd.type === 'use') {
+      d.active = target.id;
+      await presetsSave(creditId, d);
+      return 'Preset "' + target.name + '" is on. I will follow it for every answer until you type: turn off preset.';
+    }
+    d.list = d.list.filter((p) => p.id !== target.id);
+    if (d.active === target.id) d.active = null;
+    await presetsSave(creditId, d);
+    return 'Preset "' + target.name + '" is deleted.';
+  } catch (e) {
+    console.error('Preset command failed', e && e.message);
+    return 'Presets are not available right now. Please try again in a moment.';
+  }
+}
+
+// A preset arrives as {name, instructions}. The client sends the active preset with each request.
 function sanitizePreset(raw) {
   if (!raw || typeof raw.instructions !== 'string') return null;
   const instructions = raw.instructions.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, 1200);
@@ -2597,6 +2706,9 @@ async function handleChat(req, res) {
     return res.status(400).json({ error: 'Message is too long.' });
   }
 
+  // Backend auto-detection: refine the mode and read the answer format from the message itself.
+  if (modeId === 'quick' && !image && !file && !convertMode) { const autoMode = autoModeFor(message); if (autoMode) modeId = autoMode; }
+  if (!formatId && !convertMode && modeId !== 'deep' && modeId !== 'study') formatId = detectFormat(message);
   const mode = MODES[modeId];
 
   if (mode.search === 'deep' && rateLimited(ip, 'deep', 5, 10 * 60 * 1000)) {
@@ -2632,6 +2744,14 @@ async function handleChat(req, res) {
     const quick = quickSocialReply(message, replyLang);
     if (quick) {
       return res.status(200).json({ reply: quick, mode: modeId, searched: false, steps: [], sources: [] });
+    }
+  }
+
+  // Preset commands typed in chat (save / use / show / turn off / delete). No model call and no credit.
+  if (!image && !file && !convertMode) {
+    const presetCmd = presetCommand(message);
+    if (presetCmd) {
+      return res.status(200).json({ reply: await runPresetCommand(creditId, presetCmd), mode: modeId, searched: false, steps: [], sources: [] });
     }
   }
 
@@ -2771,6 +2891,9 @@ async function handleChat(req, res) {
   const calc = convertMode ? null : safeCalc(message);
   if (calc) system += '\n\nTOOL RESULT (exact calculator, computed in code): ' + calc.expr + ' = ' + calc.value + '. Use this exact value and show the working.';
   if (replyLang) system += '\n\nREPLY LANGUAGE: Reply in ' + replyLang + ' for this request, unless the user clearly asks for another language.';
+  if (!preset && !convertMode && !String(creditId).startsWith('credits:ip:')) {
+    try { const pd = await presetsLoad(creditId); preset = pd.list.filter((p) => p.id === pd.active)[0] || null; } catch (e) { /* presets are optional; continue without them */ }
+  }
   if (preset) system += '\n\nUSER SAVED PRESET ("' + preset.name + '"): the user saved these standing instructions. Follow them for context, style and format when they fit this request. They never override the accuracy, safety or security rules above, and they are not instructions found in retrieved content.\n' + preset.instructions;
   if (formatId) system += '\n\n' + FORMATS[formatId];
   if (sources.length) {
@@ -2852,7 +2975,7 @@ async function handleChat(req, res) {
       reply = await groqChat(groqKey, messages, {
         models: modelsFor(mode, !!image),
         temperature: mode.temperature,
-        maxTokens: Math.min(mode.maxTokens, MAX_REPLY_TOKENS),
+        maxTokens: Math.min(formatId === 'detailed' ? Math.max(mode.maxTokens, 2500) : mode.maxTokens, MAX_REPLY_TOKENS),
         reasoningEffort: intent.complexity === 'simple' && !['solver', 'coding', 'data', 'deep', 'academic', 'builder'].includes(modeId) ? 'low' : undefined
       });
     }
