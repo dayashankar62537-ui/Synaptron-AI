@@ -31,7 +31,7 @@ const BUDGET_MS = 50000;    // whole request, leaves room under maxDuration
 const IMAGE_COST = 2;
 const DAILY_IMAGE_LIMIT = 5;
 const FREE_CREDITS = 10;
-const JPEG_QUALITY = 76;    // ~ChatGPT-sized output; same resolution, much smaller file
+const JPEG_QUALITY = 90;    // sharp, ChatGPT-like quality at 1024 px; file stays far smaller than the raw PNG
 
 // Model capabilities. The provider documents only prompt and steps for FLUX.1 schnell, so the
 // width/height we send are requested per image and CHECKED against the image sharp decodes back.
