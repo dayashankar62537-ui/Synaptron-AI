@@ -1909,6 +1909,35 @@
 .cc .cc-model-item .mi-up{flex:none; align-self:center; padding:3px 10px; border-radius:999px; background:#e8efff; color:#1d4ed8; font:500 12.5px 'Inter',sans-serif;}
 .cc .cc-model-item[data-locked="1"]{opacity:.95;}
 </style>
+<style id="aviqo-upgrade">
+.cc #ccPlan{cursor:pointer;}
+.cc #ccPlan::after{content:" \00b7  Upgrade"; color:#1d4ed8; text-decoration:underline; text-underline-offset:2px;}
+.cc .up-ov{position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(20,20,19,.45); backdrop-filter:blur(2px);}
+.cc .up-ov.open{display:flex;}
+.cc .up-card{position:relative; width:min(980px,100%); max-height:calc(100vh - 40px); overflow:auto; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:22px; padding:34px 32px 26px; box-shadow:0 24px 70px rgba(0,0,0,.28); font-family:'Inter',system-ui,sans-serif;}
+.cc .up-x{position:absolute; top:14px; right:14px; width:36px; height:36px; border:0; border-radius:50%; background:transparent; color:var(--muted); font-size:20px; cursor:pointer;}
+.cc .up-x:hover{background:var(--surface-2); color:var(--text);}
+.cc .up-title{font:400 clamp(26px,3.4vw,34px)/1.2 Georgia,'Times New Roman',serif; text-align:center; margin:0;}
+.cc .up-sub{text-align:center; color:var(--muted); font-size:14.5px; margin:10px 0 24px; line-height:1.5;}
+.cc .up-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px;}
+.cc .up-plan{display:flex; flex-direction:column; padding:22px 20px; border:1px solid var(--border); border-radius:16px; background:var(--surface);}
+.cc .up-plan.hl{border:2px solid var(--text);}
+.cc .up-badge{align-self:flex-start; font-size:11.5px; font-weight:600; padding:2px 10px; border-radius:999px; background:var(--text); color:var(--bg); margin-bottom:8px;}
+.cc .up-name{font:400 24px Georgia,'Times New Roman',serif; margin:0;}
+.cc .up-tag{font-size:13.5px; color:var(--muted); margin:4px 0 14px; min-height:36px; line-height:1.4;}
+.cc .up-price{font-size:30px; font-weight:600; letter-spacing:-.02em;}
+.cc .up-price small{font-size:13px; font-weight:400; color:var(--muted); margin-left:4px;}
+.cc .up-btn{margin:16px 0 14px; padding:11px 14px; border-radius:12px; border:1px solid var(--border-hi,#c9c7be); background:transparent; color:var(--text); font:600 14.5px 'Inter',sans-serif; cursor:pointer;}
+.cc .up-btn.primary{background:var(--text); color:var(--bg); border-color:var(--text);}
+.cc .up-btn.primary:hover{opacity:.88;}
+.cc .up-btn[disabled]{opacity:.55; cursor:default;}
+.cc .up-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:9px; font-size:13.5px; line-height:1.4;}
+.cc .up-list li{display:flex; gap:9px;}
+.cc .up-list li::before{content:"\2713"; color:var(--text); font-weight:700;}
+.cc .up-foot{text-align:center; color:var(--muted); font-size:12.5px; margin:18px 0 0; line-height:1.5;}
+.cc .up-foot a{color:inherit; text-decoration:underline;}
+@media (max-width:820px){ .cc .up-grid{grid-template-columns:1fr;} .cc .up-card{padding:26px 16px 20px;} }
+</style>
 </head>
 <body class="cc">
 <div id="imgLb" class="img-lb" hidden role="dialog" aria-modal="true" aria-label="Image preview">
@@ -2230,6 +2259,16 @@
         <div class="cc-under"><span class="cc-under-l">Auto-detects what you need</span><span class="cc-under-r" id="ccAutoLabel">AVIQO INTELLIGENCE · AVIQO FLASH</span></div>
       </div>
 
+      <div class="up-ov" id="upOv" role="dialog" aria-modal="true" aria-labelledby="upTitle">
+        <div class="up-card">
+          <button class="up-x" id="upClose" type="button" aria-label="Close">&times;</button>
+          <h2 class="up-title" id="upTitle">Choose your Aviqo plan</h2>
+          <p class="up-sub" id="upSub">Unlock more models and higher usage.</p>
+          <div class="up-grid" id="upGrid"></div>
+          <p class="up-foot" id="upFoot"></p>
+        </div>
+      </div>
+
       <p class="cc-disclaimer"><a href="ai-mistakes.html">Aviqo AI can make mistakes</a>. Check important info.</p>
 
       <!-- suggestion chips -->
@@ -2430,7 +2469,7 @@
     var act = item.dataset.act;
     if(act === 'settings') openSettings(false);
     else if(act === 'language') openSettings(true);
-    else if(act === 'upgrade'){ setAcctMenu(false); window.location.href = 'mailto:helloaviqoai@gmail.com?subject=' + encodeURIComponent('Upgrade plan request'); }
+    else if(act === 'upgrade'){ setAcctMenu(false); window.openUpgrade(); }
     else if(act === 'logout'){ setAcctMenu(false); profileLogout.click(); }
     else if(act === 'research'){ setAcctMenu(false); openSavedResearch(); }
     else if(act === 'help' || act === 'learn') { /* plain links handled below */ }
@@ -3568,7 +3607,8 @@
   }
 
   function addUpgradeMsg(){
-    addAiMsg(UPGRADE_TEXT);
+    addAiMsg('You have used your free credits. Upgrade to keep chatting.');
+    setTimeout(function(){ window.openUpgrade && window.openUpgrade('You have used your free credits. Choose a plan to keep chatting.'); }, 400);
   }
 
   refreshCredits();
@@ -4434,6 +4474,45 @@
   document.addEventListener('visibilitychange', ccUpdateGreeting);
   window.addEventListener('storage', ccUpdateGreeting);
   (function(){ var saved = 'quick'; try{ saved = localStorage.getItem('aviqo_mode') || 'quick'; }catch(e){} setMode(saved); })();
+  // ---- Upgrade flow (Claude-style plan picker) ----
+  // EDIT HERE: plan names, prices and features. Set window.AVIQO_CHECKOUT = { pro:'https://...', max:'https://...' } to send users to a real payment page.
+  var UP_PLANS = [
+    { id:'free', name:'Free', tag:'Try Aviqo with everyday models', price:'\u20b90', per:'', feats:['Aviqo Flash, Core, Nova, Vision and Creative','Free credits to start','Web search with sources','Voice input and file upload'] },
+    { id:'pro', name:'Pro', tag:'For students, creators and developers', price:'\u20b9499', per:'/ month', hl:true, badge:'Most popular', feats:['Everything in Free','Aviqo Deep: multi-source research','Aviqo Scholar: academic help','Aviqo Code: complete code and fixes','Higher usage limits'] },
+    { id:'max', name:'Max', tag:'For heavy daily use', price:'\u20b91,499', per:'/ month', feats:['Everything in Pro','The highest usage limits','Longer, deeper research and code sessions','Early access to new features','Priority support'] }
+  ];
+  function upCheckout(planId){
+    var plan = UP_PLANS.filter(function(p){ return p.id === planId; })[0]; if(!plan) return;
+    var url = window.AVIQO_CHECKOUT && window.AVIQO_CHECKOUT[planId];
+    if(url){ window.open(url, '_blank', 'noopener'); return; }
+    var email = ''; try{ var u = JSON.parse(localStorage.getItem('aviqo_user') || 'null'); email = u && u.email ? u.email : ''; }catch(e){}
+    window.location.href = 'mailto:helloaviqoai@gmail.com?subject=' + encodeURIComponent('Upgrade to Aviqo ' + plan.name) + '&body=' + encodeURIComponent('Hi, I want to upgrade to Aviqo ' + plan.name + (email ? ' with my account ' + email : '') + '.');
+  }
+  window.openUpgrade = function(reason){
+    var ov = document.getElementById('upOv'), grid = document.getElementById('upGrid'); if(!ov || !grid) return;
+    var cur = (window.aviqoPlan && window.aviqoPlan !== 'free') ? window.aviqoPlan : 'free';
+    document.getElementById('upSub').textContent = reason ? reason : 'Unlock more models and higher usage.';
+    grid.innerHTML = UP_PLANS.map(function(p){
+      var isCur = p.id === cur;
+      return '<div class="up-plan' + (p.hl ? ' hl' : '') + '">' + (p.badge ? '<span class="up-badge">' + p.badge + '</span>' : '') +
+        '<h3 class="up-name">' + p.name + '</h3><p class="up-tag">' + p.tag + '</p>' +
+        '<div class="up-price">' + p.price + (p.per ? '<small>' + p.per + '</small>' : '') + '</div>' +
+        '<button type="button" class="up-btn' + (p.hl && !isCur ? ' primary' : '') + '" data-plan="' + p.id + '"' + (isCur || p.id === 'free' ? ' disabled' : '') + '>' + (isCur ? 'Your current plan' : p.id === 'free' ? 'Free forever' : 'Upgrade to ' + p.name) + '</button>' +
+        '<ul class="up-list">' + p.feats.map(function(f){ return '<li>' + f + '</li>'; }).join('') + '</ul></div>';
+    }).join('');
+    document.getElementById('upFoot').innerHTML = (window.AVIQO_CHECKOUT ? '' : 'Online payment is being set up. Choosing a plan opens an email to <a href="mailto:helloaviqoai@gmail.com">helloaviqoai@gmail.com</a> and we will activate it for you. ') + 'Prices are shown in INR.';
+    ov.classList.add('open');
+    var first = grid.querySelector('.up-btn.primary') || document.getElementById('upClose'); if(first) first.focus();
+  };
+  (function(){
+    var ov = document.getElementById('upOv'); if(!ov) return;
+    function close(){ ov.classList.remove('open'); }
+    document.getElementById('upClose').addEventListener('click', close);
+    ov.addEventListener('click', function(e){ if(e.target === ov) close(); var b = e.target.closest('.up-btn'); if(b && !b.disabled) upCheckout(b.dataset.plan); });
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && ov.classList.contains('open')) close(); });
+    var planEl = document.getElementById('ccPlan'); if(planEl) planEl.addEventListener('click', function(){ window.openUpgrade(); });
+  })();
+
   // ---- Model picker (Claude-style). "Auto" lets the app pick the mode per message; any other choice keeps that mode. ----
   (function(){
     var btn = document.getElementById('ccModelBtn'), pop = document.getElementById('ccModelPop');
@@ -4481,7 +4560,7 @@
     function choose(key){
       if(PAID.indexOf(key) > -1 && !unlocked()){
         openPop(false);
-        window.location.href = 'mailto:helloaviqoai@gmail.com?subject=' + encodeURIComponent('Upgrade plan request');
+        window.openUpgrade('Aviqo ' + NAMES[key] + ' is part of the Pro plan. Upgrade to unlock it.');
         return;
       }
       pick = key;
