@@ -1591,18 +1591,18 @@
   .img-set-hint{width:100%; font-size:12px; color:var(--muted); line-height:1.5;}
   @media (max-width:600px){ .img-set{flex:1 1 100%;} .cc-tool-wrap{margin-left:0; margin-top:6px;} }
 
-  /* ---- Generated images: large, real aspect ratio, own result card ---- */
+  /* ---- Generated images: ChatGPT-sized in chat (about 512px), real aspect ratio. Full size opens in the full-screen preview or Download. ---- */
   .cc .img-msg .bubble{width:100%;}
-  .cc .img-card{box-sizing:border-box; width:min(100%, 1000px); border:1px solid var(--border); border-radius:16px; padding:14px; background:var(--surface-2); margin:2px 0 6px;}
+  .cc .img-card{box-sizing:border-box; width:min(100%, 540px); border:1px solid var(--border); border-radius:16px; padding:14px; background:var(--surface-2); margin:2px 0 6px;}
   .cc .img-head{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); margin-bottom:8px;}
   .cc .img-status{font-weight:600; padding:3px 10px; border-radius:999px; border:1px solid var(--border);}
   .cc .img-status.done{color:#15803d;}
   .cc .img-status.error{color:#b91c1c;}
   .cc .img-prompt{margin:0 0 12px; font-size:15px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text);}
-  .cc .gen-img{display:block; width:min(100%, 1000px, calc(min(80vh, 1000px) * var(--r, 1))); height:auto; max-width:100%; margin:0 auto; border-radius:12px; object-fit:contain; background:var(--surface); cursor:zoom-in;}
+  .cc .gen-img{display:block; width:min(100%, 512px, calc(min(60vh, 512px) * var(--r, 1))); height:auto; max-width:100%; margin:0 auto; border-radius:12px; object-fit:contain; background:var(--surface); cursor:zoom-in;}
   .cc .img-res{font-size:12.5px; color:var(--muted); margin-top:8px;}
   .cc .img-note{font-size:12.5px; color:var(--muted); margin-top:4px;}
-  .cc .img-skel{box-sizing:border-box; width:100%; aspect-ratio:var(--ar, 1 / 1); max-height:min(80vh, 1000px); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--muted); background:linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%); background-size:200% 100%; animation:imgShim 1.4s linear infinite;}
+  .cc .img-skel{box-sizing:border-box; width:100%; aspect-ratio:var(--ar, 1 / 1); max-height:min(60vh, 512px); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:14px; color:var(--muted); background:linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%); background-size:200% 100%; animation:imgShim 1.4s linear infinite;}
   @keyframes imgShim{from{background-position:200% 0} to{background-position:-200% 0}}
   .cc .img-err{box-sizing:border-box; padding:16px; border-radius:12px; background:var(--surface); color:#b91c1c; font-size:14px;}
   .cc .img-card .img-actions{margin-top:12px;}
@@ -1617,7 +1617,7 @@
   @media (max-width:600px){
     .cc .img-card{padding:10px; border-radius:14px;}
     .cc .img-prompt{font-size:14px;}
-    .cc .gen-img{max-height:70vh;}
+    .cc .gen-img{max-height:60vh;}
   }
 
   .cc .code-block{margin:12px 0; border-radius:12px; overflow:hidden; border:1px solid var(--border); background:#1f1f1d;}
