@@ -2182,7 +2182,7 @@
           <span class="img-set-hint" id="imgSetHint"></span>
         </div>
 
-        <div class="cc-filters" id="ccFilters" hidden>
+        <div class="cc-filters" id="ccFilters" hidden style="display:none !important" aria-hidden="true">
           <label for="ccFilter">Search filter</label>
           <select id="ccFilter" class="cc-mode-select" aria-label="Search filter">
             <option value="all">All web</option>
@@ -4405,7 +4405,7 @@
     modeSelect.value = m;
     modeHint.textContent = MODE_HINTS[m];
     const filtersEl = document.getElementById('ccFilters');
-    if(filtersEl) filtersEl.hidden = !(m === 'web' || m === 'deep' || m === 'academic');
+    if(filtersEl) filtersEl.hidden = true; // search filters are chosen automatically by the backend
     updateImageSettings();
     const srBtn = document.getElementById('studyRestart');
     if(srBtn) srBtn.hidden = m !== 'study';
