@@ -2763,24 +2763,57 @@
       attachInput.value = '';
       return;
     }
-    if(file.size > 3.5 * 1024 * 1024){
-      alert('Please choose an image under 3MB.');
+    if(file.size > 25 * 1024 * 1024){
+      alert('Please choose an image under 25MB.');
       attachInput.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = reader.result;
-      const base64 = dataUrl.split(',')[1];
+    // Phone photos are often 3-10 MB. The server accepts about 3 MB, so big images are resized and
+    // re-saved as JPEG here (max 1600 px, still sharp for reading text and details) instead of being refused.
+    attachName.textContent = 'Preparing ' + file.name + '...';
+    attachPreview.style.display = 'flex';
+    attachBtn.classList.add('has-file');
+    prepareImage(file).then(function(out){
       pendingFile = null;
-      pendingImage = { mimeType: file.type, data: base64, dataUrl, name: file.name };
+      pendingImage = { mimeType: out.mimeType, data: out.dataUrl.split(',')[1], dataUrl: out.dataUrl, name: file.name };
       attachThumb.style.display = '';
-      attachThumb.src = dataUrl;
+      attachThumb.src = out.dataUrl;
       attachName.textContent = file.name;
       attachPreview.style.display = 'flex';
       attachBtn.classList.add('has-file');
-    };
-    reader.readAsDataURL(file);
+    }).catch(function(err){
+      alert((err && err.message) || 'Could not read that image. Please try a JPG or PNG.');
+      clearAttachment();
+    }).finally(function(){ attachInput.value = ''; });
+  }
+  function prepareImage(file){
+    const LIMIT = 3600000;   // base64 characters; the server limit is 4,000,000
+    function readAsDataUrl(f){
+      return new Promise(function(res, rej){ const r = new FileReader(); r.onload = function(){ res(String(r.result)); }; r.onerror = function(){ rej(new Error('Could not read that image.')); }; r.readAsDataURL(f); });
+    }
+    return readAsDataUrl(file).then(function(dataUrl){
+      const okType = /^image\/(png|jpeg|webp)$/.test(file.type);
+      if(okType && dataUrl.length <= LIMIT){ return { mimeType: file.type, dataUrl: dataUrl }; }
+      return new Promise(function(resolve, reject){
+        const img = new Image();
+        img.onerror = function(){ reject(new Error('This browser cannot open that image format (for example HEIC). Please choose a JPG or PNG, or take the photo as "Most Compatible".')); };
+        img.onload = function(){
+          let maxSide = 1600, q = 0.86, out = '';
+          for(let n = 0; n < 6; n++){
+            const sc = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+            const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+            out = c.toDataURL('image/jpeg', q);
+            if(out.length <= LIMIT) break;
+            maxSide = Math.round(maxSide * 0.8); q = Math.max(0.6, q - 0.06);
+          }
+          if(out.length > LIMIT) reject(new Error('That image is too large to send. Please choose a smaller one.'));
+          else resolve({ mimeType: 'image/jpeg', dataUrl: out });
+        };
+        img.src = dataUrl;
+      });
+    });
   }
   attachInput.addEventListener('change', ()=>{ takeFile(attachInput.files && attachInput.files[0]); });
   attachRemove.addEventListener('click', clearAttachment);
