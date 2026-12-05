@@ -1843,7 +1843,9 @@ async function groqChat(groqKey, messages, opts) {
           model: models[i],
           messages,
           temperature: opts.temperature,
-          max_tokens: opts.maxTokens
+          max_tokens: opts.maxTokens,
+          // gpt-oss models think before answering. Simple questions use low effort so replies start in about a second.
+          ...(opts.reasoningEffort && /gpt-oss/.test(models[i]) ? { reasoning_effort: opts.reasoningEffort } : {})
         })
       }, opts.timeoutMs || 55000);
       d = await r.json().catch(() => null);
@@ -2265,6 +2267,26 @@ const MATH_ASK = /\d+(?:\.\d+)?\s*(?:[+\-*\/×x÷%^]|\*\*)\s*\d+/;
 const DEEP_ASK = /\b(step[- ]by[- ]step|roadmap|business plan|strategy|detailed|complete guide|full guide|in[- ]depth|pros and cons|compare|comparison|budget|project plan)\b/i;
 const TECH_ASK = /\b(explain|how (?:does|do|to)|why|code|function|error|bug|api|algorithm|formula|works?|setup|install|debug)\b/i;
 
+// Plain greetings and thanks are answered instantly from the server: no model call, no search, no credit used.
+const GREETING_RE = /^(?:hi+|hii+|hello+|helo+|hlo+|hey+|heya|hola|yo|sup|namaste|namaskar|pranam|sat sri akal|good (?:morning|afternoon|evening|night)|gm|gn)(?:\s+(?:aviqo|there|bhai|sir|friend))?\W*$/i;
+const THANKS_RE = /^(?:thanks?|thank you|thx|ty|shukriya|dhanyavaad|dhanyawad|shukriya ji)(?:\s+(?:a lot|so much|bhai|aviqo))?\W*$/i;
+function quickSocialReply(message, lang) {
+  const text = String(message || '').trim();
+  if (!text || text.length > 40) return null;
+  if (lang && !['English', 'Hinglish', 'Hindi'].includes(lang)) return null;
+  const isGreet = GREETING_RE.test(text);
+  const isThanks = THANKS_RE.test(text);
+  if (!isGreet && !isThanks) return null;
+  if (isThanks) {
+    if (lang === 'English') return "You're welcome! Let me know if you need anything else.";
+    if (lang === 'Hindi') return 'आपका स्वागत है! कुछ और चाहिए तो बताइए।';
+    return 'Aapka swagat hai! Kuch aur chahiye ho to batao.';
+  }
+  if (lang === 'English') return "Hi! I'm Aviqo AI. What can I help you with today?";
+  if (lang === 'Hindi') return 'नमस्ते! मैं Aviqo AI हूँ। आज मैं आपकी क्या मदद कर सकता हूँ?';
+  return 'Hi! Main Aviqo AI hoon. Aaj main aapki kis cheez mein help kar sakta hoon?';
+}
+
 // Decides the kind of question and whether live web search is needed.
 function analyzeQuestion(message, hasAttachment) {
   const text = String(message || '');
@@ -2523,6 +2545,14 @@ async function handleChat(req, res) {
     });
   }
 
+  // Plain "hi" / "thanks": instant reply, no model, no search, no credit. Not used inside Study or Teacher sessions.
+  if (!image && !file && modeId !== 'study' && modeId !== 'teacher') {
+    const quick = quickSocialReply(message, replyLang);
+    if (quick) {
+      return res.status(200).json({ reply: quick, mode: modeId, searched: false, steps: [], sources: [] });
+    }
+  }
+
   // ---- 1. Live web search (Web Search and Deep Research modes) ----
   // A file with no question typed is summarized from the file itself, so no web search runs for it.
   const fileOnly = !!file && !message;
@@ -2738,7 +2768,8 @@ async function handleChat(req, res) {
       reply = await groqChat(groqKey, messages, {
         models: modelsFor(mode, !!image),
         temperature: mode.temperature,
-        maxTokens: Math.min(mode.maxTokens, MAX_REPLY_TOKENS)
+        maxTokens: Math.min(mode.maxTokens, MAX_REPLY_TOKENS),
+        reasoningEffort: intent.complexity === 'simple' && !['solver', 'coding', 'data', 'deep', 'academic'].includes(modeId) ? 'low' : undefined
       });
     }
     tracker.done('Writing');
