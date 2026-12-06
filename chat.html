@@ -1938,6 +1938,35 @@
 .cc .up-foot a{color:inherit; text-decoration:underline;}
 @media (max-width:1000px){ .cc .up-grid{grid-template-columns:repeat(2,1fr);} }
 @media (max-width:640px){ .cc .up-grid{grid-template-columns:1fr;} .cc .up-card{padding:26px 16px 20px;} }
+  /* ---------- Build a website, inside the chat: question chips, live preview card, full preview ---------- */
+  .cc .site-wrap{min-width:0; flex:1; max-width:100%;}
+  .cc .site-opts, .cc .site-next{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;}
+  .cc .site-opt{font:500 13.5px 'Inter',sans-serif; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:7px 14px; cursor:pointer;}
+  .cc .site-opt:hover{background:var(--surface-2); border-color:var(--border-hi);}
+  .cc .site-card{margin-top:14px; border:1px solid var(--border); border-radius:14px; background:var(--surface); overflow:hidden;}
+  .cc .site-bar{display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--border); background:var(--surface-2);}
+  .cc .site-dots{display:flex; gap:5px; flex:none;}
+  .cc .site-dots i{display:block; width:9px; height:9px; border-radius:50%; background:var(--border-hi);}
+  .cc .site-name{font:500 12.5px 'Inter',sans-serif; color:var(--muted);}
+  .cc .site-tools{margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;}
+  .cc .site-tools button{font:500 12.5px 'Inter',sans-serif; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:5px 10px; cursor:pointer;}
+  .cc .site-tools button:hover{background:var(--surface-2);}
+  .cc .site-tools button.on{background:var(--text); color:var(--bg); border-color:var(--text);}
+  .cc .site-stage{position:relative; overflow:hidden; background:#fff;}
+  .cc .site-frame{position:absolute; top:0; left:0; border:0; background:#fff; transform-origin:0 0; max-width:none !important; max-height:none !important;}
+  .cc .site-full{position:fixed; inset:0; z-index:2000; display:flex; flex-direction:column; padding:16px; background:rgba(0,0,0,0.55);}
+  .cc .site-full-bar{display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:12px 12px 0 0;}
+  .cc .site-full-body{flex:1; min-height:0; display:flex; justify-content:center; overflow:hidden; background:var(--surface-2); border:1px solid var(--border); border-top:0; border-radius:0 0 12px 12px;}
+  .cc .site-full-frame{width:100%; height:100%; border:0; background:#fff; transition:width .2s;}
+  .cc .site-full-body.mobile .site-full-frame{width:390px; max-width:100%;}
+  .cc .site-name{white-space:nowrap;}
+  @media (max-width:640px){
+    .cc .site-full{padding:8px;}
+    .cc .site-tools button{padding:5px 8px;}
+    .cc .site-dots{display:none;}
+    .cc .site-bar{flex-wrap:wrap; gap:8px;}
+    .cc .site-bar .site-tools{margin-left:0; justify-content:flex-start; width:100%;}
+  }
 </style>
 </head>
 <body class="cc">
@@ -3606,7 +3635,7 @@
       var msgs = c.msgs.slice();
       if(msgs.length && msgs[msgs.length - 1].r === 'u') msgs.pop();   // the new message is sent separately
       return msgs
-        .filter(function(m){ return m.t && !/^\[(photo|Generated image|Generated video)\]$/.test(m.t); })
+        .filter(function(m){ return m.t && !/^\[(photo|Generated image|Generated video|Website preview)\]$/.test(m.t); })
         .map(function(m){ return { role: m.r === 'u' ? 'user' : 'assistant', content: m.t }; })
         .slice(-20);
     }catch(e){ return []; }
@@ -4003,6 +4032,223 @@
     return 'quick';
   }
 
+  // ---- Build a website: runs inside this chat (no separate builder page or second chatbox) ----
+  // Flow: Aviqo asks what kind of website -> the user answers -> Aviqo builds it and shows a live preview in the chat.
+  var siteFlow = null;   // null | { stage:'ask'|'building'|'ready', brief:'', html:'', editMode:false }
+  var SITE_OPTIONS = ['Business website', 'Portfolio', 'Restaurant or cafe', 'Online store', 'Landing page for a product', 'Blog'];
+  var SITE_CHANGES = ['Change the colours', 'Add a pricing section', 'Make it look more modern'];
+  var SITE_RULES = 'Rules: one self-contained file (HTML, CSS and a little JavaScript; no external libraries and no external images - use CSS gradients, emoji or inline SVG for visuals). Modern, clean and responsive (works on phone and desktop). Write real content for this site, never lorem ipsum. Include: navigation, a hero with a call-to-action button, about, features or services, testimonials, a contact form and a footer. Keep it compact (about 250 lines at most). Write the text of the site in the same language as the user\'s request. Reply format: the complete code in ONE ```html code block first, then one or two short sentences saying what you built or changed. Write nothing before the code block.';
+
+  function startSiteFlow(){
+    if(!isSignedUp){ openSignup(); return; }
+    if(activeRequest) return;
+    siteFlow = { stage:'ask', brief:'', html:'', editMode:false };
+    addAiMsg('Sure, I will build it for you. **What kind of website do you want?**\n\nTell me the type (business, portfolio, shop, event...), its name, and any colours or style you like. Or pick one below and I will choose the rest.');
+    var last = body.lastElementChild;
+    var holder = last && last.lastElementChild;
+    if(!holder) return;
+    var box = document.createElement('div');
+    box.className = 'site-opts';
+    SITE_OPTIONS.forEach(function(label){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'site-opt';
+      b.textContent = label;
+      b.addEventListener('click', function(){ handleSend(label); });
+      box.appendChild(b);
+    });
+    holder.appendChild(box);
+    scrollBottom();
+  }
+
+  function looksLikeSiteEdit(t){
+    if(t.length > 400) return false;
+    return /\b(change|make|add|remove|delete|update|replace|edit|modify|increase|decrease|bigger|smaller|larger|darker|lighter|bold|colou?rs?|fonts?|theme|background|buttons?|sections?|navbar|menu|hero|footer|header|logo|title|heading|text|image|layout|pages?|pricing|badal\w*|hata\w*|jod\w*|laga\w*|bada|chota|rang)\b/i.test(t);
+  }
+
+  function siteBuildPrompt(text, isEdit){
+    if(isEdit){
+      return 'You are Aviqo\'s website builder. This is the current website (one HTML file):\n\n```html\n' + siteFlow.html + '\n```\n\nThe user wants this change: "' + text + '"\n\nApply it and return the COMPLETE updated file. ' + SITE_RULES;
+    }
+    return 'You are Aviqo\'s website builder. Build a complete website for this request: "' + text + '"\n\n' + SITE_RULES;
+  }
+
+  async function askSiteBuilder(message){
+    const ctrl = new AbortController();
+    activeRequest = ctrl;
+    setBusy(true);
+    let tz = 'Asia/Kolkata';
+    try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; }catch(e){}
+    // task tells the server this is a long code answer (it can allow a larger reply); history is not needed
+    const payload = { message: message, mode: 'quick', task: 'website-build', history: [], user: { email: currentUserEmail() }, timezone: tz };
+    const res = await fetch('/api/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload), signal: ctrl.signal
+    });
+    const data = await res.json().catch(()=>null);
+    if(data && typeof data.credits === 'number') showCredits(data.credits);
+    if(res.status === 402) showCredits(0);
+    if(!res.ok){
+      throw new Error(data && data.error ? data.error : (res.status === 504 ? 'The request took too long. Please try again.' : 'Aviqo could not finish the website.'));
+    }
+    return data;
+  }
+
+  // pull the website code out of the reply (a fenced block, or raw HTML), and keep the short note that came with it
+  function extractSite(reply){
+    var html = '', rest = String(reply || '');
+    var re = /```(?:html|HTML)?[ \t]*\r?\n([\s\S]*?)```/g, m, best = null;
+    while((m = re.exec(rest))){
+      if(/<html|<!doctype|<body/i.test(m[1]) && (!best || m[1].length > best.code.length)) best = { code: m[1], full: m[0] };
+    }
+    if(best){ html = best.code; rest = rest.replace(best.full, ''); }
+    else{
+      var i = rest.search(/<!doctype html|<html/i);
+      if(i === -1) return null;
+      var j = rest.search(/<\/html>/i);
+      html = rest.slice(i, j === -1 ? undefined : j + 7);
+      rest = rest.slice(0, i) + (j === -1 ? '' : rest.slice(j + 7));
+    }
+    html = html.trim();
+    if(html.length < 200 || !/<body|<h1|<section|<div/i.test(html)) return null;
+    if(!/<\/html>/i.test(html)){                                   // reply was cut off: close the document so it still shows
+      if(!/<\/body>/i.test(html)) html += '\n</body>';
+      html += '\n</html>';
+    }
+    var summary = rest.replace(/```[a-z]*/gi, '').replace(/\s+/g, ' ').trim();
+    if(summary.length > 400) summary = summary.slice(0, 400).replace(/\s\S*$/, '') + '...';
+    return { html: html, summary: summary };
+  }
+
+  function runSiteBuild(text, isEdit){
+    siteFlow.stage = 'building';
+    if(!isEdit) siteFlow.brief = text;
+    var back = function(){ siteFlow.stage = siteFlow.html ? 'ready' : 'ask'; };
+    addTyping();
+    addStatusTrail(isEdit
+      ? [{label:'Reading your website', at:0}, {label:'Applying your changes', at:2500}, {label:'Updating the preview', at:9000}]
+      : [{label:'Planning the pages', at:0}, {label:'Designing the layout', at:3000}, {label:'Writing the code', at:9000}, {label:'Preparing the preview', at:22000}]);
+    askSiteBuilder(siteBuildPrompt(text, isEdit)).then(function(data){
+      if(!activeRequest) return;                                    // stopped by the user
+      activeRequest = null; setBusy(false);
+      removeTyping();
+      var built = extractSite(data && data.reply);
+      if(!built){
+        back();
+        addAiMsg('I could not finish the website this time. Please describe it again (type, name, colours), or tell me one change, and I will try again.');
+        return;
+      }
+      siteFlow.html = built.html; siteFlow.stage = 'ready'; siteFlow.editMode = false;
+      addSiteCard(built.html, built.summary);
+    }).catch(function(err){
+      removeTyping();
+      back();
+      if(err && err.name === 'AbortError') return;
+      activeRequest = null; setBusy(false);
+      addAiMsg(isConnectionError(err) ? CONNECTION_MSG : 'I could not build the website just now (' + err.message + '). Please try again in a moment.');
+    });
+  }
+
+  // the preview runs in a sandboxed frame; links and forms inside it are kept inside the preview
+  function sitePreviewDoc(html){
+    var guard = '<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a");if(!a)return;var h=a.getAttribute("href")||"";e.preventDefault();if(h.charAt(0)==="#"&&h.length>1){var t=document.getElementById(h.slice(1));if(t)t.scrollIntoView({behavior:"smooth"});}});document.addEventListener("submit",function(e){e.preventDefault();});<\/script>';
+    return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, function(){ return guard + '</body>'; }) : html + guard;
+  }
+  function armSite(html){                                           // re-arm editing from a card (also works after a reload)
+    if(!siteFlow) siteFlow = { stage:'ready', brief:'', html:html, editMode:true };
+    siteFlow.html = html; siteFlow.stage = 'ready'; siteFlow.editMode = true;
+  }
+  function ccLogSite(entry){
+    if(ccSilent) return;
+    ccLog(entry);
+    try{                                                            // keep only the 4 newest saved previews so storage never fills up
+      var d = ccRead(), n = 0;
+      d.chats.slice().sort(function(a, b){ return b.ts - a.ts; }).forEach(function(c){
+        for(var i = c.msgs.length - 1; i >= 0; i--){
+          if(c.msgs[i].site && ++n > 4){ delete c.msgs[i].site; c.msgs[i].t = 'An earlier website preview is no longer saved on this device.'; }
+        }
+      });
+      ccWrite(d);
+    }catch(e){}
+  }
+  function downloadSite(html){
+    var url = URL.createObjectURL(new Blob([html], { type:'text/html' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = 'aviqo-website.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+  }
+  function openSiteFull(html){
+    var old = document.getElementById('siteFull');
+    if(old) old.remove();
+    var o = document.createElement('div');
+    o.id = 'siteFull'; o.className = 'site-full';
+    o.innerHTML = '<div class="site-full-bar"><span class="site-name">Website preview</span><span class="site-tools"><button type="button" data-v="desktop" class="on">Desktop</button><button type="button" data-v="mobile">Mobile</button><button type="button" data-v="close">Close</button></span></div><div class="site-full-body"><iframe class="site-full-frame" sandbox="allow-scripts" title="Website preview"></iframe></div>';
+    document.body.appendChild(o);
+    o.querySelector('iframe').srcdoc = sitePreviewDoc(html);
+    function close(){ o.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e){ if(e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+    o.addEventListener('click', function(e){
+      var b = e.target.closest('button[data-v]');
+      if(!b) return;
+      if(b.dataset.v === 'close'){ close(); return; }
+      o.querySelector('.site-full-body').classList.toggle('mobile', b.dataset.v === 'mobile');
+      o.querySelectorAll('button[data-v="desktop"],button[data-v="mobile"]').forEach(function(x){ x.classList.toggle('on', x === b); });
+    });
+  }
+  function addSiteCard(html, summary){
+    ccLogSite({ r:'a', t:'[Website preview]', site: html, sum: summary || '' });
+    var div = document.createElement('div');
+    div.className = 'msg';
+    div.innerHTML = '<div class="av"><img src="' + logoSrc + '" alt=""></div><div class="site-wrap"><div class="bubble"></div>'
+      + '<div class="site-card"><div class="site-bar"><span class="site-dots"><i></i><i></i><i></i></span><span class="site-name">Website preview</span>'
+      + '<span class="site-tools"><button type="button" data-s="full">Full preview</button><button type="button" data-s="download">Download</button><button type="button" data-s="copy">Copy code</button></span></div>'
+      + '<div class="site-stage"><iframe class="site-frame" sandbox="allow-scripts" title="Website preview"></iframe></div></div>'
+      + '<div class="site-next"></div></div>';
+    div.querySelector('.bubble').innerHTML = formatMessage(summary || 'Here is your website. Tell me what you would like to change: colours, text, sections, anything.');
+    var next = div.querySelector('.site-next');
+    ['Make changes'].concat(SITE_CHANGES).forEach(function(label, i){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'site-opt'; b.textContent = label;
+      b.dataset.s = i === 0 ? 'changes' : 'suggest';
+      next.appendChild(b);
+    });
+    var frame = div.querySelector('.site-frame'), stage = div.querySelector('.site-stage');
+    frame.srcdoc = sitePreviewDoc(html);
+    // show the site at desktop width, scaled down to fit the chat column
+    function fit(){
+      var w = stage.clientWidth;
+      if(!w) return;
+      var vw = w < 560 ? 820 : 1280, scale = w / vw, h = Math.round(w * (w < 560 ? 0.9 : 0.62));
+      stage.style.height = h + 'px';
+      frame.style.width = vw + 'px';
+      frame.style.height = Math.round(h / scale) + 'px';
+      frame.style.transform = 'scale(' + scale + ')';
+    }
+    div.addEventListener('click', function(e){
+      var b = e.target.closest('button[data-s]');
+      if(!b) return;
+      var s = b.dataset.s;
+      if(s === 'full'){ openSiteFull(html); }
+      else if(s === 'download'){ downloadSite(html); }
+      else if(s === 'copy'){
+        var done = function(){ ccToast('Website code copied'); };
+        if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(html).then(done).catch(function(){ ccToast('Could not copy. Use Download instead.'); }); }
+        else{ ccToast('Could not copy. Use Download instead.'); }
+      }
+      else if(s === 'changes'){
+        armSite(html);
+        addAiMsg('Sure. What would you like to change? For example: change the colours, edit the text, add a section, or make it darker.');
+      }
+      else if(s === 'suggest'){ armSite(html); handleSend(b.textContent); }
+    });
+    body.appendChild(div);
+    fit();
+    if(window.ResizeObserver){ new ResizeObserver(fit).observe(stage); } else { window.addEventListener('resize', fit); }
+    scrollBottom();
+  }
+
   function handleSend(text){
     if(activeRequest) return;   // one request at a time: a second send is ignored
     const hasImage = !!pendingImage;
@@ -4017,6 +4263,15 @@
     autoGrow();
     if(imageToSend || fileToSend){ clearAttachment(); }
     if(creditsLeft !== null && creditsLeft <= 0){ addUpgradeMsg(); return; }
+    // Build a website (inside this chat): the first answer is the brief, later messages are changes to the site
+    if(siteFlow && !imageToSend && !fileToSend && trimmed){
+      if(siteFlow.stage === 'building') siteFlow.stage = siteFlow.html ? 'ready' : 'ask';   // an earlier build was stopped
+      if(siteFlow.stage === 'ask'){ runSiteBuild(trimmed, false); return; }
+      if(siteFlow.stage === 'ready'){
+        if(siteFlow.brief && trimmed === siteFlow.brief){ runSiteBuild(trimmed, false); return; }
+        if(siteFlow.editMode || looksLikeSiteEdit(trimmed)){ runSiteBuild(trimmed, true); return; }
+      }
+    }
     if(!window.aviqoModelLock){ const picked = autoPickMode(trimmed, !!imageToSend, !!fileToSend); if(picked !== currentMode) setMode(picked); }
     // image / video generation is only offered in Quick Answer and Creative Studio
     const mediaOk = currentMode === 'quick' || currentMode === 'creative';
@@ -4102,6 +4357,7 @@
     ccRenderRecents();
   }
   function ccResetUI(){
+    siteFlow = null;
     Array.prototype.slice.call(body.children).forEach(function(n){
       if(!n.classList.contains('intro')) n.remove();
     });
@@ -4111,6 +4367,7 @@
     try{
       msgs.forEach(function(m){
         if(m.r === 'u') addUserMsg(m.t, null);
+        else if(m.site) addSiteCard(m.site, m.sum || '');
         else addAiMsg(m.t, null, null, m.src, m.steps, m.ev, m.vis);
       });
     } finally { ccSilent = false; }
@@ -5175,7 +5432,7 @@
   quick.querySelectorAll('.qchip').forEach(chip=>{
     chip.addEventListener('click', ()=>{
       if(chip.dataset.msg === 'Build a website for my bakery'){
-        window.location.href = 'builder.html?msg=' + encodeURIComponent(chip.dataset.msg || '');
+        startSiteFlow();
       }else{
         // the quick actions (image, video, app) work in Quick Answer or Creative Studio
         if(currentMode !== 'quick' && currentMode !== 'creative') setMode('quick');
@@ -5190,7 +5447,7 @@
     const qs = new URLSearchParams(window.location.search);
     const prefill = qs.get('msg');
     if(prefill === 'Build a website for my bakery'){
-      window.location.href = 'builder.html?msg=' + encodeURIComponent(prefill);
+      startSiteFlow();
     }else if(prefill){
       if(isSignedUp){ handleSend(prefill); }
       else{ input.value = prefill; }
