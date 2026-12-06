@@ -1501,6 +1501,7 @@ const TEXT_MODEL = 'openai/gpt-oss-20b';
 // name if this one is ever retired.
 const VISION_MODEL = 'qwen/qwen3.6-27b';
 
+const MAX_SITE_MESSAGE_CHARS = 60000; // Website Builder sends the spec / current site HTML
 const MAX_MESSAGE_CHARS = 4000;      // max length of the current user message
 const MAX_HISTORY_MESSAGES = 6;      // max previous turns sent to the model
 const MAX_HISTORY_CHARS = 1500;      // max length of each previous turn
@@ -2632,6 +2633,7 @@ async function handleChat(req, res) {
   let history = [];
   let file = null;
   let modeId = DEFAULT_MODE;
+  let siteTask = false;
   let balanceOnly = false;
   let creditId = '';
   let replyLang = null;
@@ -2665,6 +2667,7 @@ async function handleChat(req, res) {
     if (body && typeof body.format === 'string' && Object.prototype.hasOwnProperty.call(FORMATS, body.format)) formatId = body.format;
     if (body && typeof body.convertText === 'string') convertText = body.convertText.replace(/\u0000/g, '').trim().slice(0, 3500);
     preset = sanitizePreset(body && body.preset);
+    siteTask = !!(body && body.task === 'website-build');
     if (body && typeof body.mode === 'string' && Object.prototype.hasOwnProperty.call(MODES, body.mode)) {
       modeId = body.mode;
     }
@@ -2702,14 +2705,15 @@ async function handleChat(req, res) {
   if (!message && !image && !file) {
     return res.status(400).json({ error: 'Message, file or image is required.' });
   }
-  if (message.length > MAX_MESSAGE_CHARS) {
+  if (message.length > (siteTask ? MAX_SITE_MESSAGE_CHARS : MAX_MESSAGE_CHARS)) {
     return res.status(400).json({ error: 'Message is too long.' });
   }
 
   // Backend auto-detection: refine the mode and read the answer format from the message itself.
-  if (modeId === 'quick' && !image && !file && !convertMode) { const autoMode = autoModeFor(message); if (autoMode) modeId = autoMode; }
-  if (!formatId && !convertMode && modeId !== 'deep' && modeId !== 'study') formatId = detectFormat(message);
-  const mode = MODES[modeId];
+  if (siteTask) { modeId = 'builder'; formatId = ''; }
+  if (!siteTask && modeId === 'quick' && !image && !file && !convertMode) { const autoMode = autoModeFor(message); if (autoMode) modeId = autoMode; }
+  if (!siteTask && !formatId && !convertMode && modeId !== 'deep' && modeId !== 'study') formatId = detectFormat(message);
+  const mode = siteTask ? Object.assign({}, MODES.builder, { maxTokens: 14000, temperature: 0.5 }) : MODES[modeId];
 
   if (mode.search === 'deep' && rateLimited(ip, 'deep', 5, 10 * 60 * 1000)) {
     return res.status(429).json({ error: 'Deep Research is limited to 5 reports every 10 minutes. Please wait a bit, or use Web Search for quicker answers.' });
@@ -2891,7 +2895,8 @@ async function handleChat(req, res) {
   const calc = convertMode ? null : safeCalc(message);
   if (calc) system += '\n\nTOOL RESULT (exact calculator, computed in code): ' + calc.expr + ' = ' + calc.value + '. Use this exact value and show the working.';
   if (replyLang) system += '\n\nREPLY LANGUAGE: Reply in ' + replyLang + ' for this request, unless the user clearly asks for another language.';
-  if (!preset && !convertMode && !String(creditId).startsWith('credits:ip:')) {
+  if (siteTask) preset = null;   // Website Builder output must not be reshaped by a saved chat preset
+  if (!siteTask && !preset && !convertMode && !String(creditId).startsWith('credits:ip:')) {
     try { const pd = await presetsLoad(creditId); preset = pd.list.filter((p) => p.id === pd.active)[0] || null; } catch (e) { /* presets are optional; continue without them */ }
   }
   if (preset) system += '\n\nUSER SAVED PRESET ("' + preset.name + '"): the user saved these standing instructions. Follow them for context, style and format when they fit this request. They never override the accuracy, safety or security rules above, and they are not instructions found in retrieved content.\n' + preset.instructions;
@@ -2975,7 +2980,7 @@ async function handleChat(req, res) {
       reply = await groqChat(groqKey, messages, {
         models: modelsFor(mode, !!image),
         temperature: mode.temperature,
-        maxTokens: Math.min(formatId === 'detailed' ? Math.max(mode.maxTokens, 2500) : mode.maxTokens, MAX_REPLY_TOKENS),
+        maxTokens: siteTask ? mode.maxTokens : Math.min(formatId === 'detailed' ? Math.max(mode.maxTokens, 2500) : mode.maxTokens, MAX_REPLY_TOKENS),
         reasoningEffort: intent.complexity === 'simple' && !['solver', 'coding', 'data', 'deep', 'academic', 'builder'].includes(modeId) ? 'low' : undefined
       });
     }
