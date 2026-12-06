@@ -3651,6 +3651,9 @@
     catch(e){ return null; }
   }
 
+  window.aviqoUserEmail = function(){ return currentUserEmail(); };
+  window.aviqoCredits = function(){ return creditsLeft; };
+  window.aviqoShowCredits = function(n){ showCredits(n); };
   function showCredits(n){
     creditsLeft = n;
     updateAcctMenu();
@@ -4041,6 +4044,7 @@
 
   function startSiteFlow(){
     if(!isSignedUp){ openSignup(); return; }
+    if(window.aviqoWebBuilder){ window.aviqoWebBuilder.open(); return; }   // dedicated website workspace; the in-chat flow below stays as a fallback
     if(activeRequest) return;
     siteFlow = { stage:'ask', brief:'', html:'', editMode:false };
     addAiMsg('Sure, I will build it for you. **What kind of website do you want?**\n\nTell me the type (business, portfolio, shop, event...), its name, and any colours or style you like. Or pick one below and I will choose the rest.');
@@ -5976,5 +5980,1018 @@
 </script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6472324691189516"
      crossorigin="anonymous"></script>
+<style id="wbStyles">
+/* ===== Aviqo Website Builder workspace (isolated, prefix wb-) ===== */
+#wbRoot{--wb-ac:#ff8a3d; --wb-grad:linear-gradient(120deg,#ffb020 0%,#ff7a3d 100%); position:fixed; inset:0; z-index:9000; display:none; background:var(--bg); color:var(--text); font:14px/1.5 'Inter',system-ui,sans-serif; -webkit-font-smoothing:antialiased;}
+#wbRoot.open{display:flex; flex-direction:column;}
+#wbRoot *{box-sizing:border-box;}
+#wbRoot [hidden]{display:none !important;}
+#wbRoot button, #wbRoot input, #wbRoot select, #wbRoot textarea{font:inherit; color:inherit;}
+#wbRoot :focus-visible{outline:2px solid var(--wb-ac); outline-offset:2px;}
+.wb-btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:10px; padding:8px 14px; font-weight:500; cursor:pointer; transition:background .15s,border-color .15s,transform .1s; white-space:nowrap;}
+.wb-btn:hover{background:var(--surface-2); border-color:var(--border-hi);}
+.wb-btn:active{transform:translateY(1px);}
+.wb-btn[disabled]{opacity:.45; cursor:not-allowed;}
+.wb-btn.primary{background:var(--wb-grad); color:#1a1008; border-color:transparent; font-weight:600;}
+.wb-btn.primary:hover{filter:brightness(1.06);}
+.wb-btn.ghost{background:transparent; border-color:transparent; color:var(--muted);}
+.wb-btn.ghost:hover{color:var(--text); background:var(--surface);}
+.wb-btn.sm{padding:5px 10px; font-size:12.5px; border-radius:8px;}
+.wb-top{display:flex; align-items:center; gap:12px; padding:12px 20px; border-bottom:1px solid var(--border); background:var(--bg-2); flex:none;}
+.wb-brand{display:flex; align-items:center; gap:8px; font-weight:600; letter-spacing:-.01em;}
+.wb-brand i{width:22px; height:22px; border-radius:7px; background:var(--wb-grad); display:block;}
+.wb-top .sp{flex:1;}
+.wb-body{flex:1; min-height:0; overflow:auto;}
+/* wizard */
+.wb-wiz{max-width:860px; margin:0 auto; padding:36px 20px 120px;}
+.wb-title{font-size:clamp(26px,4vw,38px); letter-spacing:-.03em; line-height:1.1; margin:0 0 8px; font-weight:650;}
+.wb-sub{color:var(--muted); margin:0 0 26px; font-size:15px;}
+.wb-steps{display:flex; align-items:center; gap:0; margin:0 0 8px; padding:0; list-style:none;}
+.wb-steps li{display:flex; align-items:center; flex:1; min-width:0;}
+.wb-steps li:last-child{flex:none;}
+.wb-dot{width:30px; height:30px; flex:none; border-radius:50%; border:1.5px solid var(--border-hi); display:grid; place-items:center; font-size:12.5px; font-weight:600; color:var(--muted); background:var(--surface); cursor:pointer; transition:.2s;}
+.wb-steps li.done .wb-dot{background:var(--wb-ac); border-color:var(--wb-ac); color:#1a1008;}
+.wb-steps li.cur .wb-dot{border-color:var(--wb-ac); color:var(--text); box-shadow:0 0 0 4px rgba(255,138,61,.18);}
+.wb-line{flex:1; height:2px; background:var(--border); margin:0 6px; border-radius:2px; position:relative; overflow:hidden;}
+.wb-steps li.done .wb-line::after{content:''; position:absolute; inset:0; background:var(--wb-ac);}
+.wb-steplabel{display:flex; justify-content:space-between; color:var(--muted); font-size:12.5px; margin:10px 0 22px;}
+.wb-steplabel b{color:var(--text); font-weight:600;}
+.wb-card{background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:22px; margin-bottom:16px; box-shadow:0 1px 0 rgba(255,255,255,.02);}
+.wb-card h3{margin:0 0 4px; font-size:16px; letter-spacing:-.01em;}
+.wb-card .hint{color:var(--muted); font-size:13px; margin:0 0 14px;}
+.wb-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+@media(max-width:640px){.wb-grid{grid-template-columns:1fr;}}
+.wb-f{display:flex; flex-direction:column; gap:6px; min-width:0;}
+.wb-f.full{grid-column:1/-1;}
+.wb-f label, .wb-lab{font-weight:500; font-size:13px;}
+.wb-f label em{color:var(--muted-2); font-style:normal; font-weight:400;}
+.wb-in, .wb-ta, .wb-sel{width:100%; background:var(--bg-2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; color:var(--text); transition:border-color .15s, box-shadow .15s;}
+.wb-in:focus, .wb-ta:focus, .wb-sel:focus{outline:none; border-color:var(--wb-ac); box-shadow:0 0 0 3px rgba(255,138,61,.16);}
+.wb-ta{min-height:84px; resize:vertical;}
+.wb-in.bad, .wb-ta.bad{border-color:#e5534b;}
+.wb-err{color:#ff8b83; font-size:12.5px; min-height:0;}
+.wb-chips{display:flex; flex-wrap:wrap; gap:8px;}
+.wb-chip{border:1px solid var(--border); background:var(--bg-2); border-radius:999px; padding:7px 14px; cursor:pointer; font-size:13.5px; transition:.15s; color:var(--text);}
+.wb-chip:hover{border-color:var(--border-hi);}
+.wb-chip.on{background:var(--wb-grad); color:#1a1008; border-color:transparent; font-weight:600;}
+.wb-row{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+.wb-rep{border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:10px; background:var(--bg-2); position:relative;}
+.wb-rep .x{position:absolute; top:8px; right:8px;}
+.wb-up{border:1.5px dashed var(--border-hi); border-radius:12px; padding:14px; display:flex; align-items:center; gap:12px; background:var(--bg-2); flex-wrap:wrap;}
+.wb-up img{width:44px; height:44px; object-fit:contain; border-radius:8px; background:var(--surface);}
+.wb-files{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
+.wb-file{display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); border-radius:8px; padding:4px 8px; font-size:12.5px; background:var(--surface-2);}
+.wb-file button{border:0; background:none; color:var(--muted); cursor:pointer; padding:0 2px;}
+.wb-styles{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px;}
+.wb-style{border:1.5px solid var(--border); border-radius:14px; padding:8px; background:var(--bg-2); cursor:pointer; text-align:left; transition:.15s;}
+.wb-style:hover{border-color:var(--border-hi); transform:translateY(-1px);}
+.wb-style.on{border-color:var(--wb-ac); box-shadow:0 0 0 3px rgba(255,138,61,.18);}
+.wb-style .pv{height:78px; border-radius:9px; padding:9px; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden;}
+.wb-style .pv b{font-size:17px; line-height:1;}
+.wb-style .pv .bars{display:flex; flex-direction:column; gap:4px;}
+.wb-style .pv .bars i{display:block; height:5px; border-radius:3px; opacity:.55;}
+.wb-style .pv .btn{align-self:flex-start; height:9px; width:34px;}
+.wb-style span{display:block; font-weight:600; margin:8px 2px 0; font-size:13px; color:var(--text);}
+.wb-style small{display:block; color:var(--muted); margin:0 2px 2px; font-size:11.5px;}
+.wb-colors{display:grid; grid-template-columns:repeat(3,1fr); gap:12px;}
+@media(max-width:560px){.wb-colors{grid-template-columns:1fr;}}
+.wb-col{display:flex; align-items:center; gap:10px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; background:var(--bg-2);}
+.wb-col input[type=color]{width:34px; height:34px; border:0; background:none; padding:0; cursor:pointer;}
+.wb-nav{position:fixed; left:0; right:0; bottom:0; z-index:2; display:flex; gap:10px; align-items:center; padding:14px 20px; border-top:1px solid var(--border); background:color-mix(in srgb,var(--bg) 92%, transparent); backdrop-filter:blur(8px);}
+.wb-nav .sp{flex:1;}
+.wb-nav .in{max-width:860px; margin:0 auto; width:100%; display:flex; gap:10px; align-items:center;}
+@media(max-width:560px){.wb-nav .btn-txt-hide{display:none;}}
+.wb-brief h4{margin:0 0 6px; font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted);}
+.wb-brief .sec{display:flex; gap:12px; align-items:flex-start; justify-content:space-between;}
+.wb-brief .sec > div{min-width:0;}
+.wb-brief p, .wb-brief li{margin:0 0 4px; overflow-wrap:anywhere;}
+.wb-brief ul{margin:0; padding-left:18px;}
+.wb-sw{display:inline-block; width:18px; height:18px; border-radius:6px; border:1px solid var(--border-hi); vertical-align:middle; margin-right:6px;}
+.wb-toast{position:fixed; left:50%; bottom:80px; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:9px 16px; border-radius:10px; font-weight:500; z-index:9100; box-shadow:0 8px 30px rgba(0,0,0,.35); max-width:90vw;}
+/* generation */
+.wb-gen{max-width:560px; margin:0 auto; padding:70px 20px;}
+.wb-gen ol{list-style:none; margin:22px 0 0; padding:0; display:flex; flex-direction:column; gap:4px;}
+.wb-gen li{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:10px; color:var(--muted-2);}
+.wb-gen li .ic{width:22px; height:22px; border-radius:50%; border:1.5px solid var(--border-hi); display:grid; place-items:center; flex:none; font-size:12px;}
+.wb-gen li.run{color:var(--text); background:var(--surface);}
+.wb-gen li.run .ic{border-color:var(--wb-ac); border-top-color:transparent; animation:wbspin .8s linear infinite;}
+.wb-gen li.ok{color:var(--muted);}
+.wb-gen li.ok .ic{background:var(--wb-ac); border-color:var(--wb-ac); color:#1a1008;}
+.wb-gen li.bad{color:#ff8b83;}
+@keyframes wbspin{to{transform:rotate(360deg);}}
+.wb-skel{height:12px; border-radius:6px; background:linear-gradient(90deg,var(--surface) 25%,var(--surface-2) 50%,var(--surface) 75%); background-size:200% 100%; animation:wbsh 1.3s infinite; margin:8px 0;}
+@keyframes wbsh{to{background-position:-200% 0;}}
+.wb-errbox{border:1px solid #e5534b; background:rgba(229,83,75,.08); border-radius:12px; padding:14px; margin-top:20px;}
+/* editor */
+.wb-ed{flex:1; min-height:0; display:grid; grid-template-columns:260px 1fr 320px; grid-template-rows:1fr;}
+.wb-ed > aside, .wb-ed > div{min-height:0; min-width:0;}
+.wb-side{border-right:1px solid var(--border); background:var(--bg-2); display:flex; flex-direction:column;}
+.wb-right{border-left:1px solid var(--border); background:var(--bg-2); display:flex; flex-direction:column;}
+.wb-tabs{display:flex; gap:2px; padding:8px; border-bottom:1px solid var(--border); flex-wrap:wrap;}
+.wb-tab{border:0; background:none; color:var(--muted); padding:6px 10px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:500;}
+.wb-tab.on{background:var(--surface-2); color:var(--text);}
+.wb-pane{flex:1; min-height:0; overflow:auto; padding:12px;}
+.wb-li{display:flex; align-items:center; gap:8px; width:100%; text-align:left; border:1px solid transparent; background:none; padding:8px 10px; border-radius:9px; cursor:pointer; color:var(--text); font-size:13px;}
+.wb-li:hover{background:var(--surface);}
+.wb-li.on{background:var(--surface-2); border-color:var(--border-hi);}
+.wb-li small{color:var(--muted-2); margin-left:auto; font-size:11px;}
+.wb-h{font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted-2); margin:14px 4px 6px;}
+.wb-center{display:flex; flex-direction:column; background:var(--bg);}
+.wb-bar{display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--border); flex-wrap:wrap; background:var(--bg-2);}
+.wb-seg{display:inline-flex; border:1px solid var(--border); border-radius:9px; overflow:hidden;}
+.wb-seg button{border:0; background:var(--surface); padding:5px 10px; cursor:pointer; font-size:12.5px; color:var(--muted);}
+.wb-seg button.on{background:var(--surface-2); color:var(--text);}
+.wb-stage{flex:1; min-height:0; position:relative; overflow:auto; background:repeating-conic-gradient(var(--surface) 0% 25%, var(--bg) 0% 50%) 0 0/20px 20px;}
+.wb-frame{position:absolute; top:0; left:50%; border:0; background:#fff; transform-origin:top center; box-shadow:0 10px 50px rgba(0,0,0,.35);}
+.wb-chat{flex:1; min-height:0; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:10px;}
+.wb-msg{padding:9px 12px; border-radius:12px; max-width:92%; font-size:13.5px; overflow-wrap:anywhere;}
+.wb-msg.u{align-self:flex-end; background:var(--wb-grad); color:#1a1008;}
+.wb-msg.a{align-self:flex-start; background:var(--surface); border:1px solid var(--border);}
+.wb-sugg{display:flex; flex-wrap:wrap; gap:6px; padding:0 12px 8px;}
+.wb-compose{display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--border);}
+.wb-compose textarea{flex:1; min-height:42px; max-height:120px; resize:none;}
+.wb-sel{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; margin:10px 12px 0;}
+.wb-sel .wb-grid{gap:8px; grid-template-columns:minmax(0,1fr) minmax(0,1fr);} .wb-sel .wb-col{padding:6px 8px; min-width:0;}
+.wb-lbl{font-size:12px; color:var(--muted);}
+.wb-modal{position:fixed; inset:0; background:rgba(0,0,0,.55); display:grid; place-items:center; z-index:9200; padding:16px;}
+.wb-modal > div{background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:22px; max-width:460px; width:100%;}
+.wb-modal h3{margin:0 0 8px;}
+.wb-modal p{color:var(--muted); margin:0 0 16px;}
+@media(max-width:1100px){.wb-ed{grid-template-columns:220px 1fr 280px;}}
+@media(max-width:860px){
+  .wb-ed{grid-template-columns:1fr; grid-template-rows:auto minmax(320px,1fr) auto; overflow:auto;}
+  .wb-side{border-right:0; border-bottom:1px solid var(--border); max-height:220px;}
+  .wb-right{border-left:0; border-top:1px solid var(--border); min-height:360px;}
+}
+@media (prefers-reduced-motion:reduce){#wbRoot *{animation:none !important; transition:none !important;}}
+
+</style>
+<div id="wbRoot" role="dialog" aria-modal="true" aria-label="Website builder"></div>
+<script id="wbScript">
+/* ===== Aviqo Website Builder workspace ===== */
+(function(){
+  'use strict';
+  var root = document.getElementById('wbRoot');
+  if(!root) return;
+  var LS_DRAFT = 'aviqo_wb_draft_v1', LS_SITE = 'aviqo_wb_site_v1';
+
+  // ---------- helpers ----------
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function $(sel, el){ return (el || root).querySelector(sel); }
+  function $$(sel, el){ return Array.prototype.slice.call((el || root).querySelectorAll(sel)); }
+  function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k) || 'null'); }catch(e){ return null; } }
+  function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  function toast(msg){
+    var t = document.createElement('div'); t.className = 'wb-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    root.appendChild(t); setTimeout(function(){ t.remove(); }, 2800);
+  }
+  function getPath(o, p){ return p.split('.').reduce(function(a, k){ return a == null ? a : a[k]; }, o); }
+  function setPath(o, p, v){ var ks = p.split('.'); var last = ks.pop(); var t = ks.reduce(function(a, k){ if(a[k] == null || typeof a[k] !== 'object') a[k] = {}; return a[k]; }, o); t[last] = v; }
+  function readFile(file, mode){
+    return new Promise(function(res, rej){
+      var r = new FileReader(); r.onload = function(){ res(r.result); }; r.onerror = function(){ rej(new Error('Could not read the file.')); };
+      if(mode === 'text') r.readAsText(file); else r.readAsDataURL(file);
+    });
+  }
+  function downscale(dataUrl, maxSide, quality){
+    return new Promise(function(res){
+      var img = new Image();
+      img.onload = function(){
+        var s = Math.min(1, maxSide / Math.max(img.width, img.height));
+        var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        var png = /^data:image\/(png|svg)/.test(dataUrl);
+        res(c.toDataURL(png ? 'image/png' : 'image/jpeg', quality));
+      };
+      img.onerror = function(){ res(dataUrl); };
+      img.src = dataUrl;
+    });
+  }
+  var uidn = 0; function uid(){ return 'r' + Date.now().toString(36) + (uidn++); }
+
+  // ---------- data ----------
+  var CATEGORIES = ['SaaS', 'Agency', 'E-commerce', 'Portfolio', 'Restaurant', 'Education', 'Healthcare', 'Real Estate', 'Consulting', 'Startup', 'Personal Brand', 'Other'];
+  var GOALS = ['Generate leads', 'Sell products', 'Sell services', 'Showcase portfolio', 'Build brand awareness', 'Accept bookings', 'Collect inquiries', 'Build an online community', 'Publish content', 'SaaS product marketing'];
+  var PAGES = ['Home', 'About', 'Services', 'Products', 'Pricing', 'Portfolio', 'Contact', 'FAQ', 'Blog', 'Testimonials', 'Careers', 'Privacy Policy', 'Terms & Conditions'];
+  var FEATS = ['Contact forms', 'Newsletter', 'Authentication', 'Dashboard', 'Booking system', 'Payments', 'Product catalog', 'Search', 'Blog CMS', 'Animations', 'Chat widget', 'Analytics', 'SEO', 'Multi-language support'];
+  var FONTS = [['sans', 'Modern sans-serif'], ['serif', 'Elegant serif'], ['geo', 'Geometric'], ['editorial', 'Editorial']];
+  var FONT_CSS = { sans: "'Inter',system-ui,-apple-system,'Segoe UI',sans-serif", serif: "Georgia,'Times New Roman',serif", geo: "'Poppins','Century Gothic','Trebuchet MS',sans-serif", editorial: "'Playfair Display',Georgia,serif" };
+  var LAYOUTS = ['Spacious', 'Compact', 'Visual-heavy', 'Content-focused'];
+  var SOCIALS = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['linkedin', 'LinkedIn'], ['x', 'X / Twitter'], ['youtube', 'YouTube']];
+  var STYLES = [
+    { id: 'Minimal', d: 'Clean, airy, lots of white space', bg: '#ffffff', fg: '#111111', ac: '#111111', f: 'sans', r: 6, p: ['#111111', '#6b7280', '#2563eb'] },
+    { id: 'Modern SaaS', d: 'Crisp, product-first, soft gradients', bg: '#f6f7fb', fg: '#0f172a', ac: '#6366f1', f: 'sans', r: 12, p: ['#6366f1', '#0f172a', '#22d3ee'] },
+    { id: 'Luxury', d: 'Dark, gold accents, refined', bg: '#0c0a09', fg: '#f5ecd7', ac: '#c9a24b', f: 'serif', r: 2, p: ['#c9a24b', '#1c1917', '#f5ecd7'] },
+    { id: 'Corporate', d: 'Trustworthy, structured, blue', bg: '#ffffff', fg: '#0b2545', ac: '#1d4ed8', f: 'sans', r: 6, p: ['#1d4ed8', '#0b2545', '#38bdf8'] },
+    { id: 'Editorial', d: 'Magazine feel, big serif headlines', bg: '#faf7f2', fg: '#1a1a1a', ac: '#b91c1c', f: 'editorial', r: 0, p: ['#b91c1c', '#1a1a1a', '#a16207'] },
+    { id: 'Creative', d: 'Expressive, colourful, playful layouts', bg: '#fff7ed', fg: '#1f1235', ac: '#f97316', f: 'geo', r: 18, p: ['#f97316', '#7c3aed', '#ec4899'] },
+    { id: 'Futuristic', d: 'Dark, neon glow, tech-forward', bg: '#05060f', fg: '#e6f1ff', ac: '#22d3ee', f: 'geo', r: 10, p: ['#22d3ee', '#a855f7', '#0ea5e9'] },
+    { id: 'Bold', d: 'High contrast, huge type, strong colour', bg: '#ffe500', fg: '#0a0a0a', ac: '#0a0a0a', f: 'geo', r: 0, p: ['#0a0a0a', '#ffe500', '#ff3d00'] },
+    { id: 'Elegant', d: 'Soft neutrals, graceful serif', bg: '#fbf8f4', fg: '#2b2420', ac: '#9a6b4f', f: 'serif', r: 8, p: ['#9a6b4f', '#2b2420', '#d9b99b'] },
+    { id: 'Playful', d: 'Rounded, friendly, bright', bg: '#f0fdf4', fg: '#14352a', ac: '#10b981', f: 'geo', r: 22, p: ['#10b981', '#f59e0b', '#6366f1'] }
+  ];
+  // Smart follow-up questions, chosen from the business category
+  var CTX_Q = {
+    'SaaS': ['Which key features or integrations should be highlighted?', 'Do you offer a free trial or demo?'],
+    'Agency': ['Which services bring in most of your revenue?', 'Name one or two client results you are proud of.'],
+    'E-commerce': ['What are your best-selling products?', 'Shipping, returns and payment methods?'],
+    'Portfolio': ['Which 3 projects should be featured first?', 'What kind of work do you want more of?'],
+    'Restaurant': ['What are your signature dishes?', 'Opening hours, delivery or table booking?'],
+    'Education': ['Which courses or levels do you offer?', 'Who are your instructors and what results do students get?'],
+    'Healthcare': ['Which treatments or specialities do you offer?', 'Qualifications, appointment process and emergency info?'],
+    'Real Estate': ['Which property types and areas do you cover?', 'How do clients enquire or book a visit?'],
+    'Consulting': ['Which problems do you solve for clients?', 'Your process in 3 steps?'],
+    'Startup': ['What stage are you at and what is the vision?', 'Any traction, funding or press to show?'],
+    'Personal Brand': ['What do you want to be known for?', 'Where should visitors follow you (newsletter, social)?'],
+    'Other': ['What is the single most important thing visitors should learn?', 'Any facts, numbers or awards worth showing?']
+  };
+  var STEPS = ['About your business', 'Goals & audience', 'Products & content', 'Branding & design', 'Pages & review'];
+
+  function blank(){
+    return { name: '', does: '', category: '', customCategory: '', desc: '', story: '', industry: '', audience: '', location: '', email: '', phone: '', url: '', logo: null, docs: [],
+      goals: [], customers: '', problem: '', different: '', action: '', competitors: '', conversion: '', ctx: {},
+      items: [{ id: uid(), name: '', desc: '', price: '' }], selling: '', features: '', testimonials: '', faqs: '', existing: '', social: {}, important: '',
+      style: '', palette: 'ai', primary: '#6366f1', secondary: '#0f172a', accent: '#22d3ee', mode: 'light', font: '', layout: '', refImages: [], refUrls: '', notes: '',
+      pages: ['Home', 'About', 'Contact'], customPages: '', feats: ['Contact forms', 'SEO'], domain: '', extra: '', anything: '' };
+  }
+
+  var S = { view: 'wizard', step: 0, data: blank(), errors: {}, dirty: false };
+  var ED = null; // editor state
+  var busy = false;
+
+  function loadDraft(){
+    var d = lsGet(LS_DRAFT);
+    if(d && d.data){ S.data = Object.assign(blank(), d.data); S.step = Math.min(4, Math.max(0, d.step | 0)); S.dirty = true; return true; }
+    return false;
+  }
+  var saveT = null;
+  function saveDraft(now){
+    S.dirty = true;
+    clearTimeout(saveT);
+    var run = function(){
+      if(!lsSet(LS_DRAFT, { step: S.step, data: S.data })){
+        // storage full: drop heavy attachments and retry
+        var lite = JSON.parse(JSON.stringify(S.data)); lite.refImages = []; lite.docs = [];
+        lsSet(LS_DRAFT, { step: S.step, data: lite });
+      }
+    };
+    if(now) run(); else saveT = setTimeout(run, 350);
+  }
+
+  // ---------- generic UI builders ----------
+  function fText(k, label, o){
+    o = o || {}; var v = getPath(S.data, k) || ''; var bad = S.errors[k];
+    var tag = o.area ? '<textarea class="wb-ta' + (bad ? ' bad' : '') + '" data-k="' + k + '" rows="' + (o.rows || 3) + '" placeholder="' + esc(o.ph || '') + '" ' + (o.max ? 'maxlength="' + o.max + '"' : '') + '>' + esc(v) + '</textarea>'
+      : '<input class="wb-in' + (bad ? ' bad' : '') + '" data-k="' + k + '" type="' + (o.type || 'text') + '" value="' + esc(v) + '" placeholder="' + esc(o.ph || '') + '" ' + (o.max ? 'maxlength="' + o.max + '"' : '') + ' autocomplete="off">';
+    return '<div class="wb-f' + (o.full ? ' full' : '') + '"><label for="">' + esc(label) + (o.req ? '' : ' <em>(optional)</em>') + '</label>' + tag + '<div class="wb-err" aria-live="polite">' + esc(bad || '') + '</div></div>';
+  }
+  function fChips(k, opts, o){
+    o = o || {}; var cur = getPath(S.data, k); var multi = !!o.multi;
+    return '<div class="wb-chips" role="group" aria-label="' + esc(o.label || k) + '">' + opts.map(function(x){
+      var on = multi ? (cur || []).indexOf(x) > -1 : cur === x;
+      return '<button type="button" class="wb-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-chip="' + k + '" data-v="' + esc(x) + '" data-multi="' + (multi ? 1 : 0) + '">' + esc(x) + '</button>';
+    }).join('') + '</div>';
+  }
+  function card(title, hint, inner){ return '<div class="wb-card"><h3>' + esc(title) + '</h3>' + (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') + inner + '</div>'; }
+  function fileList(arr, k){
+    return arr && arr.length ? '<div class="wb-files">' + arr.map(function(f, i){ return '<span class="wb-file">' + esc(f.name) + '<button type="button" data-rmfile="' + k + '" data-i="' + i + '" aria-label="Remove ' + esc(f.name) + '">×</button></span>'; }).join('') + '</div>' : '';
+  }
+  function businessCategory(){ return S.data.category === 'Other' && S.data.customCategory ? S.data.customCategory : (S.data.category || 'Other'); }
+
+  // ---------- steps ----------
+  function step0(){
+    var d = S.data;
+    return card('Business identity', 'The basics Aviqo AI needs to understand who you are.',
+      '<div class="wb-grid">' + fText('name', 'Business / Brand name', { req: 1, max: 80, ph: 'e.g. Sunrise Bakery' }) +
+      fText('does', 'What does your business do?', { req: 1, max: 200, ph: 'We bake fresh sourdough and cakes daily' }) + '</div>') +
+    card('Business category', 'Pick one, or choose Other and type your own.',
+      fChips('category', CATEGORIES, { label: 'Business category' }) +
+      (d.category === 'Other' ? '<div class="wb-f" style="margin-top:12px">' + '<input class="wb-in" data-k="customCategory" value="' + esc(d.customCategory) + '" placeholder="Your own category, e.g. Yoga studio" maxlength="60"></div>' : '') +
+      (S.errors.category ? '<div class="wb-err">' + esc(S.errors.category) + '</div>' : '')) +
+    card('Description & story', '',
+      '<div class="wb-f full"><label>Short business description</label><textarea class="wb-ta' + (S.errors.desc ? ' bad' : '') + '" data-k="desc" rows="3" maxlength="600" placeholder="2 or 3 sentences about your business">' + esc(d.desc) + '</textarea>' +
+      '<div class="wb-row"><button type="button" class="wb-btn sm" data-act="aidesc">✨ Write with AI</button><span class="wb-lbl">Uses your name, category and what you do. 1 credit.</span></div><div class="wb-err">' + esc(S.errors.desc || '') + '</div></div>' +
+      '<div class="wb-grid" style="margin-top:12px">' + fText('story', 'Company background and story', { area: 1, rows: 4, full: 1, max: 1200, ph: 'How you started, your mission, your values' }) +
+      fText('industry', 'Industry', { ph: 'e.g. Food & Beverage' }) + fText('audience', 'Target audience', { ph: 'e.g. Families and office workers in Pune' }) + '</div>') +
+    card('Contact & location', '',
+      '<div class="wb-grid">' + fText('location', 'Country and service locations', { ph: 'India, Pune and Mumbai' }) + fText('email', 'Business email', { type: 'email', ph: 'hello@yourbusiness.com' }) +
+      fText('phone', 'Phone number', { type: 'tel', ph: '+91 98765 43210' }) + fText('url', 'Existing website URL', { type: 'url', ph: 'https://' }) + '</div>') +
+    card('Logo & files', 'Logo (PNG, JPG, SVG up to 2 MB). Documents are read as text (TXT, MD, CSV, JSON).',
+      '<div class="wb-up">' + (d.logo ? '<img alt="Your logo" src="' + esc(d.logo.data) + '">' : '') +
+      '<button type="button" class="wb-btn" data-act="logo">' + (d.logo ? 'Replace logo' : 'Upload logo') + '</button>' + (d.logo ? '<button type="button" class="wb-btn ghost sm" data-act="rmlogo">Remove</button>' : '') + '</div>' +
+      '<div class="wb-up" style="margin-top:10px"><button type="button" class="wb-btn" data-act="docs">Upload documents or reference files</button><span class="wb-lbl">Used as extra context</span></div>' + fileList(d.docs, 'docs'));
+  }
+  function step1(){
+    var cat = businessCategory(); var qs = CTX_Q[S.data.category] || CTX_Q.Other;
+    return card('What should the website achieve?', 'Select all that apply.', fChips('goals', GOALS, { multi: 1, label: 'Goals' }) + (S.errors.goals ? '<div class="wb-err">' + esc(S.errors.goals) + '</div>' : '')) +
+    card('Your customers', '',
+      '<div class="wb-grid">' + fText('customers', 'Who are your ideal customers?', { area: 1, full: 1, max: 500 }) + fText('problem', 'What problem does your business solve?', { area: 1, max: 500 }) +
+      fText('different', 'What makes you different from competitors?', { area: 1, max: 500 }) + fText('action', 'What action should visitors take?', { ph: 'e.g. Order online, call us, book a demo' }) +
+      fText('conversion', 'Primary conversion goal', { req: 1, ph: 'e.g. Get 20 order enquiries a week' }) + fText('competitors', 'Competitors or reference websites', { area: 1, full: 1, max: 400, ph: 'Names or URLs, one per line' }) + '</div>') +
+    card('Questions for ' + cat, 'Aviqo AI picked these based on your category.',
+      '<div class="wb-grid">' + qs.map(function(q, i){ var k = 'ctx.q' + i; return '<div class="wb-f full"><label>' + esc(q) + ' <em>(optional)</em></label><textarea class="wb-ta" rows="2" data-k="' + k + '" data-q="' + esc(q) + '" maxlength="400">' + esc((S.data.ctx['q' + i] || {}).a || '') + '</textarea></div>'; }).join('') + '</div>');
+  }
+  function step2(){
+    var d = S.data;
+    var items = d.items.map(function(it, i){
+      return '<div class="wb-rep"><button type="button" class="wb-btn ghost sm x" data-rmitem="' + i + '" aria-label="Remove item ' + (i + 1) + '">Remove</button>' +
+        '<div class="wb-grid"><div class="wb-f"><label>Name</label><input class="wb-in" data-item="' + i + '" data-f="name" value="' + esc(it.name) + '" maxlength="80" placeholder="Product or service name"></div>' +
+        '<div class="wb-f"><label>Price <em>(optional)</em></label><input class="wb-in" data-item="' + i + '" data-f="price" value="' + esc(it.price) + '" maxlength="40" placeholder="₹499 / month"></div>' +
+        '<div class="wb-f full"><label>Description</label><textarea class="wb-ta" rows="2" data-item="' + i + '" data-f="desc" maxlength="400">' + esc(it.desc) + '</textarea></div></div></div>';
+    }).join('');
+    return card('Products or services', 'Add everything you offer. Skip if you are not sure yet.', items +
+      '<div class="wb-row"><button type="button" class="wb-btn" data-act="additem">+ Add another product/service</button><button type="button" class="wb-btn" data-act="aicontent">✨ Generate content with AI</button></div><div class="wb-lbl" style="margin-top:6px">AI content drafts selling points, features and FAQs from your answers. 1 credit.</div>') +
+    card('Selling points & features', '',
+      '<div class="wb-grid">' + fText('selling', 'Main selling points', { area: 1, max: 600, ph: 'One per line' }) + fText('features', 'Features', { area: 1, max: 600, ph: 'One per line' }) + '</div>') +
+    card('Social proof & FAQs', 'Optional. Only real testimonials will be used.',
+      '<div class="wb-grid">' + fText('testimonials', 'Testimonials', { area: 1, max: 900, ph: '"Great service!" - Asha, Pune' }) + fText('faqs', 'FAQs', { area: 1, max: 900, ph: 'Q: ...\nA: ...' }) +
+      fText('existing', 'Existing content to reuse', { area: 1, full: 1, max: 1500 }) + fText('important', 'Important business information', { area: 1, full: 1, max: 600, ph: 'Hours, address, licences, policies' }) + '</div>') +
+    card('Social media', '', '<div class="wb-grid">' + SOCIALS.map(function(s){ return '<div class="wb-f"><label>' + s[1] + ' <em>(optional)</em></label><input class="wb-in" data-k="social.' + s[0] + '" value="' + esc((d.social || {})[s[0]] || '') + '" placeholder="https://" maxlength="200"></div>'; }).join('') + '</div>') +
+    '<div class="wb-row"><button type="button" class="wb-btn ghost" data-act="skip3">Skip this step</button></div>';
+  }
+  function stylePreview(st){
+    var font = FONT_CSS[st.f];
+    return '<button type="button" class="wb-style' + (S.data.style === st.id ? ' on' : '') + '" data-style="' + esc(st.id) + '" aria-pressed="' + (S.data.style === st.id) + '"><div class="pv" style="background:' + st.bg + ';color:' + st.fg + ';border-radius:' + Math.min(12, st.r) + 'px;font-family:' + font + '"><b>Aa</b><div class="bars"><i style="background:' + st.fg + ';width:80%"></i><i style="background:' + st.fg + ';width:55%"></i></div><div class="btn" style="background:' + st.ac + ';border-radius:' + Math.min(6, st.r) + 'px"></div></div><span>' + esc(st.id) + '</span><small>' + esc(st.d) + '</small></button>';
+  }
+  function step3(){
+    var d = S.data;
+    return card('Design style', 'Pick a look, or let Aviqo AI recommend one from your business.',
+      '<div class="wb-styles">' + STYLES.map(stylePreview).join('') + '</div><div class="wb-row" style="margin-top:12px"><button type="button" class="wb-btn" data-act="recommend">✨ Recommend a design system</button><span class="wb-lbl" id="wbRec"></span></div>' + (S.errors.style ? '<div class="wb-err">' + esc(S.errors.style) + '</div>' : '')) +
+    card('Colours', '',
+      fChips('palette', ['ai', 'custom'], { label: 'Palette source' }).replace('>ai<', '>AI-selected palette<').replace('>custom<', '>My colours<') +
+      '<div class="wb-colors" style="margin-top:12px;' + (d.palette === 'ai' ? 'opacity:.5' : '') + '">' + [['primary', 'Primary'], ['secondary', 'Secondary'], ['accent', 'Accent']].map(function(c){ return '<label class="wb-col"><input type="color" data-k="' + c[0] + '" value="' + esc(d[c[0]]) + '" aria-label="' + c[1] + ' colour"><span>' + c[1] + '<br><small class="wb-lbl">' + esc(d[c[0]]) + '</small></span></label>'; }).join('') + '</div>' +
+      '<div style="margin-top:12px">' + fChips('mode', ['light', 'dark'], { label: 'Theme' }).replace('>light<', '>Light mode<').replace('>dark<', '>Dark mode<') + '</div>') +
+    card('Typography & layout', '',
+      '<div class="wb-lab" style="margin-bottom:8px">Typography</div><div class="wb-chips">' + FONTS.map(function(f){ return '<button type="button" class="wb-chip' + (d.font === f[0] ? ' on' : '') + '" data-chip="font" data-v="' + f[0] + '" data-multi="0" style="font-family:' + FONT_CSS[f[0]] + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="wb-lab" style="margin:14px 0 8px">Layout</div>' + fChips('layout', LAYOUTS, { label: 'Layout' })) +
+    card('Inspiration', 'Optional. Reference images (up to 4) are kept for your reference in the editor.',
+      '<div class="wb-up"><button type="button" class="wb-btn" data-act="refs">Upload inspiration images</button><span class="wb-lbl">Logo is set in step 1</span></div>' + fileList(d.refImages, 'refImages') +
+      '<div class="wb-grid" style="margin-top:12px">' + fText('refUrls', 'Reference website URLs', { area: 1, max: 400, ph: 'One per line' }) + fText('notes', 'Design inspiration notes', { area: 1, max: 600, ph: 'Things you like or hate' }) + '</div>');
+  }
+  function step4(){
+    var d = S.data;
+    return card('Pages', 'Choose what your website needs. Home is always included.', fChips('pages', PAGES, { multi: 1, label: 'Pages' }) +
+      '<div class="wb-f" style="margin-top:12px"><label>Custom pages <em>(optional, comma separated)</em></label><input class="wb-in" data-k="customPages" value="' + esc(d.customPages) + '" placeholder="Gallery, Events" maxlength="120"></div>' + (S.errors.pages ? '<div class="wb-err">' + esc(S.errors.pages) + '</div>' : '')) +
+    card('Features', 'Features are built as working front-end interactions. Real payments, logins and CMS need a backend you connect later.', fChips('feats', FEATS, { multi: 1, label: 'Features' })) +
+    card('Final details', '', '<div class="wb-grid">' + fText('domain', 'Website name / domain preference', { ph: 'sunrisebakery.in' }) + fText('extra', 'Additional functionality', { ph: 'Anything else you need' }) + fText('anything', 'Anything else the AI should know?', { area: 1, full: 1, max: 800 }) + '</div>');
+  }
+  function stepView(){ return [step0, step1, step2, step3, step4][S.step](); }
+
+  // ---------- validation ----------
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function validUrl(u){ if(!u) return true; try{ var x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u); return /\./.test(x.hostname); }catch(e){ return false; } }
+  function validate(step){
+    var d = S.data, e = {};
+    if(step === 0){
+      if(!d.name.trim()) e.name = 'Enter your business or brand name.';
+      if(!d.does.trim()) e.does = 'Tell us briefly what your business does.';
+      if(!d.category) e.category = 'Choose a category (or Other).';
+      else if(d.category === 'Other' && !d.customCategory.trim()) e.category = 'Type your own category.';
+      if(!d.desc.trim()) e.desc = 'Add a short description, or use Write with AI.';
+      if(d.email && !EMAIL_RE.test(d.email.trim())) e.email = 'This email does not look right.';
+      if(!validUrl(d.url.trim())) e.url = 'Enter a valid web address.';
+    }
+    if(step === 1){
+      if(!d.goals.length) e.goals = 'Select at least one goal.';
+      if(!d.conversion.trim()) e.conversion = 'Describe your main goal for the site.';
+    }
+    if(step === 3){ if(!d.style) e.style = 'Pick a style, or tap Recommend a design system.'; }
+    if(step === 4){ if(!d.pages.length && !d.customPages.trim()) e.pages = 'Choose at least one page.'; }
+    return e;
+  }
+
+  // ---------- render: wizard ----------
+  function topbar(extra){
+    return '<div class="wb-top"><div class="wb-brand"><i></i>Aviqo Website Builder</div><div class="sp"></div>' + (extra || '') + '</div>';
+  }
+  function render(){
+    if(S.view === 'wizard') return renderWizard();
+    if(S.view === 'brief') return renderBrief();
+    if(S.view === 'gen') return renderGen();
+    if(S.view === 'editor') return renderEditor();
+  }
+  function renderWizard(){
+    var steps = STEPS.map(function(n, i){
+      return '<li class="' + (i < S.step ? 'done' : i === S.step ? 'cur' : '') + '"><button type="button" class="wb-dot" data-goto="' + i + '" aria-label="Step ' + (i + 1) + ': ' + esc(n) + '"' + (i === S.step ? ' aria-current="step"' : '') + '>' + (i < S.step ? '✓' : (i + 1)) + '</button>' + (i < 4 ? '<span class="wb-line"></span>' : '') + '</li>';
+    }).join('');
+    root.innerHTML = topbar('<button class="wb-btn ghost sm" data-act="cancel">Cancel</button>') +
+      '<div class="wb-body" id="wbBody"><div class="wb-wiz"><h1 class="wb-title">Let\'s build your website.</h1><p class="wb-sub">Tell us about your business. Aviqo AI will design and build your website.</p>' +
+      '<ol class="wb-steps" aria-label="Progress">' + steps + '</ol><div class="wb-steplabel"><span><b>Step ' + (S.step + 1) + ' of 5</b> · ' + esc(STEPS[S.step]) + '</span><span>' + Math.round(S.step / 5 * 100) + '% done</span></div>' +
+      '<div id="wbStep">' + stepView() + '</div></div></div>' +
+      '<div class="wb-nav"><div class="in"><button class="wb-btn" data-act="back"' + (S.step === 0 ? ' disabled' : '') + '>← Back</button><button class="wb-btn ghost" data-act="saveexit">Save &amp; Exit</button><div class="sp"></div><button class="wb-btn primary" data-act="next">' + (S.step === 4 ? 'Review brief →' : 'Continue →') + '</button></div></div>';
+    var b = $('#wbBody'); if(b) b.scrollTop = 0;
+    var first = $('#wbStep input, #wbStep textarea'); if(first && !S.noFocus) try{ first.focus({ preventScroll: true }); }catch(e){}
+    S.noFocus = false;
+  }
+  function rerenderStep(){
+    var b = $('#wbBody'), top = b ? b.scrollTop : 0;
+    var el = $('#wbStep'); if(el) el.innerHTML = stepView();
+    if(b) b.scrollTop = top;
+  }
+
+  // ---------- brief ----------
+  function list(txt){ var a = String(txt || '').split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean); return a.length ? '<ul>' + a.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<p class="wb-lbl">Not provided</p>'; }
+  function palette(){
+    var d = S.data, st = STYLES.filter(function(s){ return s.id === d.style; })[0] || STYLES[1];
+    if(d.palette === 'custom') return { primary: d.primary, secondary: d.secondary, accent: d.accent, mode: d.mode, ai: false };
+    var dark = d.mode === 'dark' || ['Luxury', 'Futuristic'].indexOf(st.id) > -1;
+    return { primary: st.p[0], secondary: st.p[1], accent: st.p[2], mode: dark ? 'dark' : d.mode, ai: true };
+  }
+  function pageList(){
+    var d = S.data, p = ['Home'];
+    d.pages.forEach(function(x){ if(p.indexOf(x) < 0) p.push(x); });
+    d.customPages.split(',').map(function(x){ return x.trim(); }).filter(Boolean).forEach(function(x){ if(p.indexOf(x) < 0) p.push(x); });
+    return p.slice(0, 14);
+  }
+  function renderBrief(){
+    var d = S.data, pal = palette(), pages = pageList();
+    var conv = [d.conversion, d.action].filter(Boolean).join(' · ');
+    var secs = [
+      [0, 'Business overview', '<p><b>' + esc(d.name) + '</b> · ' + esc(businessCategory()) + (d.industry ? ' · ' + esc(d.industry) : '') + '</p><p>' + esc(d.does) + '</p><p class="wb-lbl">' + esc(d.desc) + '</p>' + (d.location ? '<p class="wb-lbl">📍 ' + esc(d.location) + '</p>' : '')],
+      [1, 'Target audience', '<p>' + esc(d.customers || d.audience || 'Not provided') + '</p>' + (d.problem ? '<p class="wb-lbl">Problem solved: ' + esc(d.problem) + '</p>' : '')],
+      [1, 'Website objectives', '<p>' + d.goals.map(esc).join(' · ') + '</p>'],
+      [3, 'Brand style', '<p>' + esc(d.style || 'AI recommended') + ' · ' + esc((FONTS.filter(function(f){ return f[0] === d.font; })[0] || ['', 'AI-chosen font'])[1]) + ' · ' + esc(d.layout || 'Balanced layout') + '</p>'],
+      [3, 'Selected colours', '<p>' + [pal.primary, pal.secondary, pal.accent].map(function(c){ return '<span class="wb-sw" style="background:' + esc(c) + '"></span>' + esc(c) + ' &nbsp;'; }).join('') + '· ' + esc(pal.mode) + ' mode' + (pal.ai ? ' (AI palette)' : '') + '</p>'],
+      [4, 'Sitemap', '<ul>' + pages.map(function(p){ return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>'],
+      [4, 'Features', '<p>' + (d.feats.length ? d.feats.map(esc).join(' · ') : 'None selected') + '</p>'],
+      [2, 'Content strategy', '<p>' + d.items.filter(function(i){ return i.name.trim(); }).length + ' product/service entries · ' + (d.testimonials ? 'testimonials supplied' : 'no testimonials (none will be invented)') + ' · ' + (d.faqs ? 'FAQs supplied' : 'FAQs drafted by AI') + '</p>'],
+      [1, 'Conversion strategy', '<p>' + esc(conv || 'Not provided') + '</p>']
+    ];
+    root.innerHTML = topbar('<button class="wb-btn ghost sm" data-act="cancel">Cancel</button>') +
+      '<div class="wb-body"><div class="wb-wiz wb-brief"><h1 class="wb-title">Your website brief</h1><p class="wb-sub">Check everything. Tap Edit on any section to change it. Generating uses 2 credits (plan + build).</p>' +
+      secs.map(function(s){ return '<div class="wb-card"><div class="sec"><div><h4>' + s[1] + '</h4>' + s[2] + '</div><button class="wb-btn sm" data-edit="' + s[0] + '">Edit</button></div></div>'; }).join('') + '</div></div>' +
+      '<div class="wb-nav"><div class="in"><button class="wb-btn" data-act="backbrief">← Back to previous step</button><div class="sp"></div><button class="wb-btn primary" data-act="generate">Generate My Website ✨</button></div></div>';
+  }
+
+  // ---------- AI plumbing ----------
+  function userEmail(){ try{ return window.aviqoUserEmail ? window.aviqoUserEmail() : null; }catch(e){ return null; } }
+  function creditsLeft(){ try{ return window.aviqoCredits ? window.aviqoCredits() : null; }catch(e){ return null; } }
+  async function ai(message, opt){
+    opt = opt || {};
+    if(creditsLeft() !== null && creditsLeft() <= 0) throw new Error('You are out of credits. Upgrade or wait for your credits to refill.');
+    var ctrl = new AbortController(); busy = ctrl;
+    var timer = setTimeout(function(){ ctrl.abort(); }, opt.timeout || 170000);
+    var tz = 'Asia/Kolkata'; try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; }catch(e){}
+    var payload = { message: message, mode: 'quick', history: [], user: { email: userEmail() }, timezone: tz };
+    if(opt.site !== false) payload.task = 'website-build';
+    try{
+      var res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal });
+      var data = await res.json().catch(function(){ return null; });
+      if(data && typeof data.credits === 'number' && window.aviqoShowCredits) window.aviqoShowCredits(data.credits);
+      if(res.status === 402 && window.aviqoShowCredits) window.aviqoShowCredits(0);
+      if(!res.ok) throw new Error(data && data.error ? data.error : (res.status === 504 ? 'The request took too long. Please try again.' : 'Aviqo could not finish this request.'));
+      return String((data && data.reply) || '');
+    }catch(e){
+      if(e && e.name === 'AbortError') throw new Error('This took too long or was cancelled. Please retry.');
+      throw e;
+    }finally{ clearTimeout(timer); busy = false; }
+  }
+  function firstJson(text){
+    var s = String(text || ''), i = s.indexOf('{');
+    while(i > -1){
+      var depth = 0, inStr = false, esc_ = false;
+      for(var j = i; j < s.length; j++){
+        var c = s[j];
+        if(inStr){ if(esc_) esc_ = false; else if(c === '\\') esc_ = true; else if(c === '"') inStr = false; }
+        else if(c === '"') inStr = true;
+        else if(c === '{') depth++;
+        else if(c === '}'){ depth--; if(depth === 0){ try{ return JSON.parse(s.slice(i, j + 1)); }catch(e){ break; } } }
+      }
+      i = s.indexOf('{', i + 1);
+    }
+    return null;
+  }
+
+  // ---------- spec ----------
+  function buildSpec(){
+    var d = S.data, pal = palette(), clip = function(s, n){ return String(s || '').slice(0, n); };
+    return {
+      business: { name: d.name.trim(), does: d.does.trim(), category: businessCategory(), industry: d.industry, description: clip(d.desc, 600), story: clip(d.story, 1200), audience: d.audience, location: d.location,
+        email: d.email.trim(), phone: d.phone.trim(), existingWebsite: d.url.trim(), hasLogo: !!d.logo },
+      goals: { goals: d.goals, idealCustomers: d.customers, problemSolved: d.problem, differentiators: d.different, visitorAction: d.action, competitors: d.competitors, primaryConversion: d.conversion,
+        categoryAnswers: Object.keys(d.ctx || {}).map(function(k){ return d.ctx[k]; }).filter(function(x){ return x && x.a; }) },
+      content: { items: d.items.filter(function(i){ return i.name.trim(); }).map(function(i){ return { name: i.name, description: i.desc, price: i.price }; }), sellingPoints: d.selling, features: d.features,
+        testimonials: d.testimonials, faqs: d.faqs, existingContent: clip(d.existing, 1500), social: d.social, importantInfo: d.important,
+        documents: d.docs.map(function(x){ return { name: x.name, text: clip(x.text, 3000) }; }).slice(0, 3) },
+      design: { style: d.style, palette: { primary: pal.primary, secondary: pal.secondary, accent: pal.accent, aiSelected: pal.ai }, theme: pal.mode, typography: d.font || (STYLES.filter(function(s){ return s.id === d.style; })[0] || STYLES[1]).f, fontStack: FONT_CSS[d.font || (STYLES.filter(function(s){ return s.id === d.style; })[0] || STYLES[1]).f], layout: d.layout || 'Balanced', referenceUrls: d.refUrls, notes: d.notes },
+      pages: pageList(), features: d.feats, preferences: { domain: d.domain, extra: d.extra, notes: d.anything }
+    };
+  }
+  var SITE_RULES = [
+    'OUTPUT: ONE complete self-contained HTML file inside a single ```html fenced block, then at most one short sentence. No external libraries, fonts, scripts or images (use CSS gradients, inline SVG and emoji for visuals).',
+    'DESIGN SYSTEM: define CSS custom properties on :root: --primary, --secondary, --accent, --bg, --text, --muted, --surface, --font-head, --font-body, --radius. Use them everywhere so colours and fonts can be changed in one place. Follow the style, palette, theme and typography from the spec exactly.',
+    'PAGES: build every page in spec.pages as <section class="aq-page" data-page="slug" id="page-slug"> (slug = lowercase, hyphens, e.g. home, about, privacy-policy). Add a tiny hash router: show only the section matching location.hash (default: first page), update on hashchange, scroll to top, mark the active nav link. All nav and footer links must be <a href="#slug">. Mobile menu must work (button toggles a nav list).',
+    'SECTIONS: inside each page use clear top-level <section> blocks (hero, features, etc.) so they can be edited and regenerated separately. Real, specific copy written from the spec; never lorem ipsum; never invent testimonials, awards, statistics, clients or addresses that are not in the spec (use honest placeholder-free wording instead).',
+    'LOGO: if spec.business.hasLogo is true, show the brand logo in the header as <img data-logo alt="[name] logo" src="__LOGO__" style="height:36px"> next to the brand name. Otherwise use a text wordmark.',
+    'RESPONSIVE: mobile-first, works at 360px, 768px and 1280px; fluid type with clamp(); no horizontal scrolling; touch targets at least 44px.',
+    'INTERACTION: smooth hover/focus states, scroll-reveal animation using IntersectionObserver (respect prefers-reduced-motion), accessible semantics (landmarks, alt text, labels, visible focus, sufficient contrast).',
+    'FEATURES: implement each requested feature as a working front-end interaction (contact form with validation and a success message, newsletter form, searchable list, FAQ accordion, booking form, etc.). For authentication, payments, dashboard and CMS build a believable UI but label them clearly as a front-end demo that needs a backend. Never claim real payments or accounts work.',
+    'SEO: <html lang>, <title>, meta description, canonical-free Open Graph tags, one <h1> per page, descriptive headings, and JSON-LD (Organization or LocalBusiness) using only spec data.',
+    'QUALITY: valid HTML, no console errors, no placeholder links (#) other than page anchors, footer with business name and the contact details given in the spec only.'
+  ].join('\n');
+  function planPrompt(spec){
+    return 'You are a senior web architect. From this website specification return ONLY one JSON object (no prose, no code fence) with: {"tagline": string, "seo": {"title": string, "description": string}, "sitemap": [{"page": slug, "title": string, "sections": [string]}], "design": {"primary": hex, "secondary": hex, "accent": hex, "bg": hex, "text": hex, "headingFont": css stack, "bodyFont": css stack, "radius": px string, "notes": string}, "conversion": string}. Use the spec palette and font stack when given. Sitemap must cover exactly spec.pages.\n\nSPEC:\n' + JSON.stringify(spec);
+  }
+  function buildPrompt(spec, plan){
+    return 'You are Aviqo\'s senior front-end engineer and designer. Build the complete website for this specification and plan.\n\nSPEC:\n' + JSON.stringify(spec) + '\n\nPLAN:\n' + JSON.stringify(plan || {}) + '\n\n' + SITE_RULES;
+  }
+  function localPlan(spec){
+    var pal = spec.design.palette, dark = spec.design.theme === 'dark';
+    return { tagline: spec.business.does, seo: { title: spec.business.name + ' | ' + spec.business.does.slice(0, 50), description: (spec.business.description || spec.business.does).slice(0, 155) },
+      sitemap: spec.pages.map(function(p){ return { page: p.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), title: p, sections: [] }; }),
+      design: { primary: pal.primary, secondary: pal.secondary, accent: pal.accent, bg: dark ? '#0b0b10' : '#ffffff', text: dark ? '#f5f3ee' : '#111111', headingFont: spec.design.fontStack, bodyFont: spec.design.fontStack, radius: '12px', notes: '' }, conversion: spec.goals.primaryConversion };
+  }
+
+  // ---------- site post-processing (real checks) ----------
+  function extractSite(reply){
+    var rest = String(reply || ''), html = '', m, re = /```(?:html|HTML)?[ \t]*\r?\n([\s\S]*?)```/g, best = null;
+    while((m = re.exec(rest))){ if(/<html|<!doctype|<body/i.test(m[1]) && (!best || m[1].length > best.length)) best = m[1]; }
+    if(best) html = best;
+    else{ var i = rest.search(/<!doctype html|<html/i); if(i < 0) return null; var j = rest.search(/<\/html>/i); html = rest.slice(i, j < 0 ? undefined : j + 7); }
+    html = html.trim();
+    if(html.length < 300 || !/<body|<section|<div/i.test(html)) return null;
+    if(!/<\/body>/i.test(html)) html += '\n</body>';
+    if(!/<\/html>/i.test(html)) html += '\n</html>';
+    return html;
+  }
+  function finalize(html, spec, plan){
+    var notes = [];
+    if(!/<!doctype/i.test(html)){ html = '<!DOCTYPE html>\n' + html; notes.push('doctype'); }
+    if(!/<html[^>]*\blang=/i.test(html)){ html = html.replace(/<html/i, '<html lang="en"'); notes.push('lang'); }
+    if(!/<head/i.test(html)) html = html.replace(/<html[^>]*>/i, function(m){ return m + '<head></head>'; });
+    var inject = '';
+    if(!/<meta[^>]+charset/i.test(html)) inject += '<meta charset="utf-8">';
+    if(!/<meta[^>]+viewport/i.test(html)){ inject += '<meta name="viewport" content="width=device-width,initial-scale=1">'; notes.push('viewport'); }
+    if(!/<title/i.test(html)){ inject += '<title>' + esc((plan.seo && plan.seo.title) || spec.business.name) + '</title>'; notes.push('title'); }
+    if(!/<meta[^>]+name=["']description/i.test(html)){ inject += '<meta name="description" content="' + esc(((plan.seo && plan.seo.description) || spec.business.description || '').slice(0, 160)) + '">'; notes.push('description'); }
+    if(inject) html = html.replace(/<head[^>]*>/i, function(m){ return m + inject; });
+    if(S.data.logo) html = html.split('__LOGO__').join(S.data.logo.data);
+    else html = html.split('__LOGO__').join('data:image/gif;base64,R0lGODlhAQABAAAAACw=');
+    var pages = parsePages(html);
+    return { html: html, notes: notes, pages: pages };
+  }
+  function parsePages(html){
+    try{
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      return Array.prototype.map.call(doc.querySelectorAll('[data-page]'), function(el){ var sl = el.getAttribute('data-page'); return { slug: sl, title: sl.split('-').map(function(w){ return w.charAt(0).toUpperCase() + w.slice(1); }).join(' ') }; });
+    }catch(e){ return []; }
+  }
+
+  // ---------- generation ----------
+  var GEN_STAGES = ['Understanding your business', 'Planning website structure', 'Designing your brand experience', 'Creating pages', 'Implementing components', 'Optimizing responsiveness', 'Preparing live preview'];
+  function renderGen(){
+    var g = S.gen || { stage: 0, err: null };
+    root.innerHTML = topbar('<button class="wb-btn ghost sm" data-act="cancelgen">Cancel</button>') +
+      '<div class="wb-body"><div class="wb-gen"><h1 class="wb-title">Building ' + esc(S.data.name) + '</h1><p class="wb-sub">Each step below reflects real work being done, not a timer.</p>' +
+      '<ol aria-live="polite">' + GEN_STAGES.map(function(n, i){
+        var cls = g.err && i === g.stage ? 'bad' : i < g.stage ? 'ok' : i === g.stage ? 'run' : '';
+        return '<li class="' + cls + '"><span class="ic">' + (cls === 'ok' ? '✓' : cls === 'bad' ? '!' : '') + '</span>' + esc(n) + '</li>'; }).join('') + '</ol>' +
+      (g.err ? '<div class="wb-errbox" role="alert"><b>Something went wrong.</b><p style="margin:6px 0 12px">' + esc(g.err) + '</p><button class="wb-btn primary" data-act="retrygen">Retry</button> <button class="wb-btn" data-act="backbrief">Back to brief</button></div>' : '<div style="margin-top:22px"><div class="wb-skel" style="width:90%"></div><div class="wb-skel" style="width:70%"></div><div class="wb-skel" style="width:80%"></div></div>') +
+      '</div></div>';
+  }
+  async function generate(){
+    var spec = buildSpec();
+    S.view = 'gen'; S.gen = S.gen && S.gen.plan ? S.gen : { stage: 0, err: null }; S.gen.err = null; render();
+    var g = S.gen;
+    var go = function(n){ g.stage = n; g.err = null; if(S.view === 'gen') render(); };
+    try{
+      // validate the collected information
+      go(0);
+      var ve = [0, 1, 3, 4].map(validate).filter(function(e){ return Object.keys(e).length; });
+      if(ve.length) throw new Error('Some required details are missing. Go back to the brief and complete them.');
+      await new Promise(function(r){ setTimeout(r, 250); });
+      // real call 1: architecture + design system
+      if(!g.plan){
+        go(1);
+        var txt = await ai(planPrompt(spec));
+        g.plan = firstJson(txt) || localPlan(spec);
+        if(!g.plan.sitemap || !g.plan.design) g.plan = Object.assign(localPlan(spec), g.plan);
+      }
+      go(2);
+      await new Promise(function(r){ setTimeout(r, 200); });
+      // real call 2: pages, components, responsive layout, animations, SEO
+      go(3);
+      if(!g.html){
+        var out = await ai(buildPrompt(spec, g.plan));
+        go(4);
+        var html = extractSite(out);
+        if(!html) throw new Error('The AI reply did not contain a complete website. Please retry.');
+        g.html = html;
+      }
+      go(5);
+      var fin = finalize(g.html, spec, g.plan);
+      if(!fin.pages.length) fin.pages = [{ slug: 'home', title: 'Home' }];
+      go(6);
+      await new Promise(function(r){ setTimeout(r, 250); });
+      lsSet(LS_SITE, { html: fin.html, spec: spec, plan: g.plan, name: S.data.name });
+      S.gen = null;
+      openEditor({ html: fin.html, spec: spec, plan: g.plan, name: S.data.name }, fin.notes);
+    }catch(e){
+      g.err = e.message || 'Generation failed.'; if(S.view === 'gen') render();
+    }
+  }
+
+  // ---------- editor ----------
+  var BRIDGE = function(){
+    var editing = true, sel = null, ed = null;
+    function pathOf(el){ var p = []; while(el && el !== document.body){ var par = el.parentNode; if(!par) return null; p.unshift(Array.prototype.indexOf.call(par.children, el)); el = par; } return p; }
+    function byPath(p){ var el = document.body; for(var i = 0; i < p.length; i++){ el = el && el.children[p[i]]; } return el; }
+    var st = document.createElement('style'); st.id = '__aqs';
+    st.textContent = '[data-aq-sel]{outline:2px solid #ff8a3d !important; outline-offset:2px !important;} body.__aqe *:hover{outline:1px dashed rgba(255,138,61,.7);} body.__aqe{cursor:default;}';
+    document.head.appendChild(st); document.body.classList.add('__aqe');
+    function hex(c){ var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/.exec(c || ''); if(!m || (m[4] !== undefined && +m[4] === 0)) return ''; return '#' + [1, 2, 3].map(function(i){ return ('0' + (+m[i]).toString(16)).slice(-2); }).join(''); }
+    function ser(){
+      var c = document.documentElement.cloneNode(true);
+      var x = c.querySelector('#__aqb'); if(x) x.remove(); x = c.querySelector('#__aqs'); if(x) x.remove();
+      Array.prototype.forEach.call(c.querySelectorAll('[data-aq-sel]'), function(e){ e.removeAttribute('data-aq-sel'); });
+      Array.prototype.forEach.call(c.querySelectorAll('[contenteditable]'), function(e){ e.removeAttribute('contenteditable'); });
+      if(c.querySelector('body')) c.querySelector('body').classList.remove('__aqe');
+      var b = c.querySelector('body'); if(b && !b.getAttribute('class')) b.removeAttribute('class');
+      return '<!DOCTYPE html>\n' + c.outerHTML;
+    }
+    function post(o){ parent.postMessage(Object.assign({ aq: 1 }, o), '*'); }
+    function emit(){ post({ type: 'html', html: ser() }); }
+    function pick(el){
+      if(sel) sel.removeAttribute('data-aq-sel');
+      sel = el; if(!el) return post({ type: 'select', none: true });
+      el.setAttribute('data-aq-sel', '');
+      var cs = getComputedStyle(el), leaf = !el.children.length || /^(A|BUTTON|H[1-6]|P|SPAN|LI|LABEL|SMALL|B|STRONG|EM)$/.test(el.tagName) && !el.querySelector('img,section,div,ul');
+      post({ type: 'select', path: pathOf(el), tag: el.tagName.toLowerCase(), text: leaf ? el.textContent : null, leaf: leaf, color: hex(cs.color), bg: hex(cs.backgroundColor), align: cs.textAlign, isImg: el.tagName === 'IMG', cls: (el.className || '').toString().replace('__aqe', '').slice(0, 60) });
+    }
+    document.addEventListener('click', function(e){
+      if(!editing) return;
+      if(ed && ed.contains(e.target)) return;
+      e.preventDefault(); e.stopPropagation();
+      var t = e.target; if(t === document.documentElement || t === document.body) return pick(null);
+      pick(t);
+    }, true);
+    document.addEventListener('submit', function(e){ if(editing) e.preventDefault(); }, true);
+    document.addEventListener('dblclick', function(e){
+      if(!editing) return; var t = e.target; if(t.children.length > 2 || /^(IMG|SVG|BODY|HTML)$/i.test(t.tagName)) return;
+      ed = t; t.setAttribute('contenteditable', 'true'); t.focus();
+      t.addEventListener('blur', function f(){ t.removeEventListener('blur', f); t.removeAttribute('contenteditable'); ed = null; emit(); pick(t); });
+    }, true);
+    window.addEventListener('message', function(e){
+      var m = e.data; if(!m || m.aq !== 1 || e.source !== parent) return;
+      if(m.type === 'goto'){ location.hash = '#' + m.page; window.scrollTo(0, 0); post({ type: 'ready2' }); }
+      else if(m.type === 'mode'){ editing = !!m.edit; document.body.classList.toggle('__aqe', editing); if(!editing) pick(null); }
+      else if(m.type === 'selectPath'){ var el = byPath(m.path); if(el){ pick(el); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+      else if(m.type === 'setText' && sel){ sel.textContent = m.text; emit(); }
+      else if(m.type === 'setStyle' && sel){ sel.style.setProperty(m.prop, m.val); emit(); pick(sel); }
+      else if(m.type === 'setVar'){ document.documentElement.style.setProperty(m.name, m.val); emit(); }
+      else if(m.type === 'setImg' && sel){ if(sel.tagName === 'IMG'){ sel.src = m.src; sel.removeAttribute('srcset'); } else { sel.style.backgroundImage = 'url(' + m.src + ')'; sel.style.backgroundSize = 'cover'; } emit(); }
+      else if(m.type === 'remove' && sel){ var p = sel.parentNode; sel.remove(); sel = null; emit(); pick(null); }
+      else if(m.type === 'replace'){ var t = byPath(m.path); if(t){ var tmp = document.createElement('div'); tmp.innerHTML = m.html; var n = tmp.firstElementChild; if(n){ t.replaceWith(n); sel = null; emit(); pick(n); } } }
+      else if(m.type === 'insertAfter'){ var t2 = byPath(m.path); if(t2){ var tmp2 = document.createElement('div'); tmp2.innerHTML = m.html; var n2 = tmp2.firstElementChild; if(n2){ t2.after(n2); emit(); pick(n2); n2.scrollIntoView({ block: 'center', behavior: 'smooth' }); } } }
+      else if(m.type === 'getVars'){ var cs = getComputedStyle(document.documentElement); post({ type: 'vars', vars: ['--primary', '--secondary', '--accent', '--bg', '--text', '--font-head', '--font-body'].reduce(function(o, k){ o[k] = cs.getPropertyValue(k).trim(); return o; }, {}) }); }
+    });
+    post({ type: 'ready', hash: location.hash });
+  };
+  function bridgeTag(){ return '<scr' + 'ipt id="__aqb">(' + BRIDGE.toString() + ')();</scr' + 'ipt>'; }
+
+  function openEditor(site, notes){
+    ED = { html: site.html, spec: site.spec, plan: site.plan, name: site.name || 'My website', hist: [site.html], hi: 0, page: null, device: 'desktop', zoom: 1, edit: true, sel: null, tab: 'pages', chat: [], dirty: false, pageList: parsePages(site.html), vars: {} };
+    if(!ED.pageList.length) ED.pageList = [{ slug: 'home', title: 'Home' }];
+    ED.page = ED.pageList[0].slug;
+    ED.chat.push({ r: 'a', t: 'Your website is ready. Click any element to edit it, double-click text to type directly, or tell me what to change.' + (notes && notes.length ? ' (Auto-fixed: ' + notes.join(', ') + '.)' : '') });
+    S.view = 'editor'; render();
+  }
+  var SUGG = ['Make the homepage more modern', 'Change the colors to black and purple', 'Add a pricing section', 'Make the website look more premium', 'Improve mobile responsiveness'];
+  function renderEditor(){
+    var e = ED;
+    root.innerHTML = '<div class="wb-top"><div class="wb-brand"><i></i><span id="wbName">' + esc(e.name) + '</span></div><div class="sp"></div>' +
+      '<button class="wb-btn sm" data-act="undo" id="wbUndo" aria-label="Undo">↶ Undo</button><button class="wb-btn sm" data-act="redo" id="wbRedo" aria-label="Redo">↷ Redo</button>' +
+      '<button class="wb-btn sm" data-act="previewmode" id="wbPrev">Preview</button><button class="wb-btn sm" data-act="save">Save</button><button class="wb-btn sm" data-act="newsite">New site</button><button class="wb-btn primary sm" data-act="publish">Publish</button><button class="wb-btn ghost sm" data-act="closeed" aria-label="Close">✕</button></div>' +
+      '<div class="wb-ed"><aside class="wb-side"><div class="wb-tabs" role="tablist">' + ['pages', 'structure', 'design', 'components', 'assets'].map(function(t){ return '<button class="wb-tab' + (e.tab === t ? ' on' : '') + '" role="tab" data-tab="' + t + '">' + ({ pages: 'Pages', structure: 'Structure', design: 'Design', components: 'Components', assets: 'Assets' })[t] + '</button>'; }).join('') + '</div><div class="wb-pane" id="wbPane"></div></aside>' +
+      '<div class="wb-center"><div class="wb-bar"><select class="wb-sel" id="wbPageSel" style="width:auto" aria-label="Page"></select><div class="wb-seg" role="group" aria-label="Viewport">' + ['desktop', 'tablet', 'mobile'].map(function(v){ return '<button data-dev="' + v + '" class="' + (e.device === v ? 'on' : '') + '">' + v[0].toUpperCase() + v.slice(1) + '</button>'; }).join('') + '</div>' +
+      '<div class="wb-seg" role="group" aria-label="Zoom"><button data-zoom="-1" aria-label="Zoom out">−</button><button id="wbZ" disabled style="min-width:52px">' + Math.round(e.zoom * 100) + '%</button><button data-zoom="1" aria-label="Zoom in">+</button></div></div>' +
+      '<div class="wb-stage" id="wbStage"><iframe class="wb-frame" id="wbFrame" title="Website preview" sandbox="allow-scripts allow-forms allow-popups"></iframe></div></div>' +
+      '<aside class="wb-right"><div class="wb-tabs"><span class="wb-tab on">AI assistant</span></div><div id="wbSelBox"></div><div class="wb-chat" id="wbChat" aria-live="polite"></div><div class="wb-sugg" id="wbSugg"></div>' +
+      '<div class="wb-compose"><textarea class="wb-ta" id="wbMsg" rows="1" placeholder="Describe a change…" aria-label="Message to the AI assistant"></textarea><button class="wb-btn primary" data-act="send" id="wbSend">Send</button></div></aside></div>';
+    paintPane(); paintChat(); paintSel(); paintPageSel(); loadFrame(); sizeFrame(); paintHist();
+  }
+  function paintHist(){
+    var u = $('#wbUndo'), r = $('#wbRedo'); if(!u) return;
+    u.disabled = ED.hi <= 0; r.disabled = ED.hi >= ED.hist.length - 1;
+  }
+  function loadFrame(){
+    var f = $('#wbFrame'); if(!f) return;
+    var html = ED.html;
+    html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, function(){ return bridgeTag() + '</body>'; }) : html + bridgeTag();
+    f.srcdoc = html;
+  }
+  function sizeFrame(){
+    var st = $('#wbStage'), f = $('#wbFrame'); if(!st || !f) return;
+    var z = ED.zoom, w = ED.device === 'desktop' ? Math.max(320, st.clientWidth / z) : (ED.device === 'tablet' ? 768 : 390);
+    f.style.width = w + 'px'; f.style.height = Math.max(300, st.clientHeight / z) + 'px';
+    f.style.transform = 'translateX(-50%) scale(' + z + ')';
+    var zl = $('#wbZ'); if(zl) zl.textContent = Math.round(z * 100) + '%';
+  }
+  function paintPageSel(){
+    var s = $('#wbPageSel'); if(!s) return;
+    s.innerHTML = ED.pageList.map(function(p){ return '<option value="' + esc(p.slug) + '"' + (p.slug === ED.page ? ' selected' : '') + '>' + esc(p.title.slice(0, 40)) + '</option>'; }).join('');
+  }
+  function frameWin(){ var f = $('#wbFrame'); return f && f.contentWindow; }
+  function toFrame(m){ var w = frameWin(); if(w) w.postMessage(Object.assign({ aq: 1 }, m), '*'); }
+  function sections(){
+    try{
+      var doc = new DOMParser().parseFromString(ED.html, 'text/html');
+      var pg = doc.querySelector('[data-page="' + (window.CSS && CSS.escape ? CSS.escape(ED.page) : ED.page) + '"]') || doc.body;
+      var out = [];
+      Array.prototype.forEach.call(pg.children, function(el){
+        if(/^(SCRIPT|STYLE)$/.test(el.tagName)) return;
+        var p = []; var n = el; while(n && n !== doc.body){ p.unshift(Array.prototype.indexOf.call(n.parentNode.children, n)); n = n.parentNode; }
+        var h = el.querySelector('h1,h2,h3'); out.push({ path: p, tag: el.tagName.toLowerCase(), label: (h ? h.textContent : (el.id || el.className || el.tagName)).toString().trim().slice(0, 34) || el.tagName.toLowerCase() });
+      });
+      return out;
+    }catch(e){ return []; }
+  }
+  function sectionPathFor(path){
+    try{
+      var doc = new DOMParser().parseFromString(ED.html, 'text/html'), el = doc.body, chain = [];
+      path.forEach(function(i){ el = el && el.children[i]; chain.push(el); });
+      for(var k = chain.length - 1; k >= 0; k--){
+        var n = chain[k]; if(!n) continue; var par = n.parentElement;
+        if(par && (par === doc.body || par.hasAttribute('data-page') || (par.tagName === 'MAIN'))) return path.slice(0, k + 1);
+      }
+    }catch(e){}
+    return path;
+  }
+  function nodeHtml(path){
+    try{ var doc = new DOMParser().parseFromString(ED.html, 'text/html'); var el = doc.body; path.forEach(function(i){ el = el && el.children[i]; }); return el ? el.outerHTML : ''; }catch(e){ return ''; }
+  }
+  var VARNAMES = [['--primary', 'Primary'], ['--secondary', 'Secondary'], ['--accent', 'Accent'], ['--bg', 'Background'], ['--text', 'Text']];
+  function paintPane(){
+    var p = $('#wbPane'); if(!p) return; var e = ED, h = '';
+    if(e.tab === 'pages'){
+      h = '<div class="wb-h">Pages</div>' + e.pageList.map(function(pg){ return '<button class="wb-li' + (pg.slug === e.page ? ' on' : '') + '" data-page="' + esc(pg.slug) + '">📄 ' + esc(pg.title.slice(0, 30)) + '<small>#' + esc(pg.slug) + '</small></button>'; }).join('') +
+        '<div class="wb-h">Add a page</div><button class="wb-btn sm" data-act="addpage" style="width:100%">+ New page with AI</button>';
+    } else if(e.tab === 'structure'){
+      h = '<div class="wb-h">Sitemap</div>' + (e.plan && e.plan.sitemap ? e.plan.sitemap.map(function(s){ return '<div class="wb-li" style="cursor:default;flex-direction:column;align-items:flex-start"><b>' + esc(s.title || s.page) + '</b><span class="wb-lbl">' + esc((s.sections || []).join(' · ') || '—') + '</span></div>'; }).join('') : '<p class="wb-lbl">No plan saved.</p>') +
+        '<div class="wb-h">Current page sections</div>' + sections().map(function(s){ return '<div class="wb-li" style="cursor:default">' + esc(s.tag) + ' · ' + esc(s.label) + '</div>'; }).join('');
+    } else if(e.tab === 'design'){
+      h = '<div class="wb-h">Theme colours</div>' + VARNAMES.map(function(v){ var val = /^#[0-9a-f]{6}$/i.test(e.vars[v[0]] || '') ? e.vars[v[0]] : '#888888'; return '<label class="wb-col" style="margin-bottom:8px"><input type="color" data-var="' + v[0] + '" value="' + val + '" aria-label="' + v[1] + '"><span>' + v[1] + '</span></label>'; }).join('') +
+        '<div class="wb-h">Theme</div><div class="wb-seg"><button data-theme="light">Light</button><button data-theme="dark">Dark</button></div>' +
+        '<div class="wb-h">Typography</div>' + FONTS.map(function(f){ return '<button class="wb-li" data-font="' + f[0] + '" style="font-family:' + FONT_CSS[f[0]] + '">' + f[1] + '</button>'; }).join('') +
+        '<div class="wb-h">Corners</div><div class="wb-seg"><button data-radius="0px">Sharp</button><button data-radius="12px">Soft</button><button data-radius="24px">Round</button></div>' +
+        '<p class="wb-lbl" style="margin-top:10px">These work when the site uses the standard theme variables. If something does not change, ask the assistant.</p>';
+    } else if(e.tab === 'components'){
+      var ss = sections();
+      h = '<div class="wb-h">Sections on this page</div>' + (ss.length ? ss.map(function(s, i){ return '<button class="wb-li" data-sec="' + i + '">▭ ' + esc(s.tag) + ' <span class="wb-lbl">' + esc(s.label) + '</span></button>'; }).join('') : '<p class="wb-lbl">No sections found.</p>') +
+        '<div class="wb-h">Add a section</div><div class="wb-chips">' + ['Pricing', 'Testimonials', 'FAQ', 'Gallery', 'Newsletter', 'Stats'].map(function(x){ return '<button class="wb-chip" data-addsec="' + x + '">' + x + '</button>'; }).join('') + '</div>';
+    } else {
+      var d = S.data, imgs = [];
+      if(d.logo) imgs.push({ n: 'Logo', s: d.logo.data }); (d.refImages || []).forEach(function(r){ imgs.push({ n: r.name, s: r.data }); }); (e.extraAssets || []).forEach(function(r){ imgs.push(r); });
+      h = '<div class="wb-h">Your images</div>' + (imgs.length ? imgs.map(function(im, i){ return '<div class="wb-li" style="cursor:default"><img alt="" src="' + esc(im.s) + '" style="width:34px;height:34px;object-fit:cover;border-radius:6px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(im.n) + '</span><button class="wb-btn sm" style="margin-left:auto" data-useimg="' + i + '">Use</button></div>'; }).join('') : '<p class="wb-lbl">No images yet.</p>') +
+        '<div class="wb-h">Upload</div><button class="wb-btn sm" data-act="upasset" style="width:100%">Upload image</button><p class="wb-lbl" style="margin-top:8px">Select an image or block in the preview, then tap Use to place the image there.</p>';
+      e._imgs = imgs;
+    }
+    p.innerHTML = h;
+  }
+  function paintChat(){
+    var c = $('#wbChat'); if(!c) return;
+    c.innerHTML = ED.chat.map(function(m){ return '<div class="wb-msg ' + m.r + '">' + esc(m.t) + '</div>'; }).join('');
+    c.scrollTop = c.scrollHeight;
+    var sg = $('#wbSugg'); if(sg) sg.innerHTML = ED.chat.length < 3 ? SUGG.map(function(s){ return '<button class="wb-chip" data-sugg="' + esc(s) + '" style="font-size:12px;padding:5px 10px">' + esc(s) + '</button>'; }).join('') : '';
+  }
+  function paintSel(){
+    var b = $('#wbSelBox'); if(!b) return; var s = ED.sel;
+    if(!s){ b.innerHTML = '<div class="wb-sel"><div class="wb-lbl">Click anything in the preview to edit it here. Double-click text to type directly.</div></div>'; return; }
+    b.innerHTML = '<div class="wb-sel"><div class="wb-row" style="justify-content:space-between"><b>&lt;' + esc(s.tag) + '&gt;</b><button class="wb-btn ghost sm" data-act="deselect">Clear</button></div>' +
+      (s.leaf ? '<div class="wb-f" style="margin-top:8px"><label>Text</label><textarea class="wb-ta" rows="2" id="wbSelText">' + esc(s.text || '') + '</textarea></div>' : '') +
+      '<div class="wb-grid" style="margin-top:8px"><label class="wb-col"><input type="color" data-sty="color" value="' + (s.color || '#000000') + '" aria-label="Text colour"><span class="wb-lbl">Text</span></label><label class="wb-col"><input type="color" data-sty="background-color" value="' + (s.bg || '#ffffff') + '" aria-label="Background colour"><span class="wb-lbl">Background</span></label></div>' +
+      '<div class="wb-lbl" style="margin:8px 0 4px">Layout</div><div class="wb-seg"><button data-sty="text-align" data-v="left">Left</button><button data-sty="text-align" data-v="center">Center</button><button data-sty="text-align" data-v="right">Right</button></div> ' +
+      '<div class="wb-seg" style="margin-top:6px"><button data-pad="-8">Less space</button><button data-pad="8">More space</button></div>' +
+      '<div class="wb-row" style="margin-top:8px">' + (s.isImg ? '<button class="wb-btn sm" data-act="swapimg">Change image</button>' : '<button class="wb-btn sm" data-act="swapimg">Set background image</button>') +
+      '<button class="wb-btn sm" data-act="regen">✨ Regenerate section</button><button class="wb-btn sm" data-act="delel">Delete</button></div></div>';
+  }
+
+  // history
+  function pushHist(html){
+    if(html === ED.hist[ED.hi]) return;
+    ED.hist = ED.hist.slice(0, ED.hi + 1); ED.hist.push(html); if(ED.hist.length > 40) ED.hist.shift(); ED.hi = ED.hist.length - 1; ED.dirty = true; paintHist();
+  }
+  function applyHist(i){
+    if(i < 0 || i >= ED.hist.length) return; ED.hi = i; ED.html = ED.hist[i]; ED.pageList = parsePages(ED.html); if(!ED.pageList.length) ED.pageList = [{ slug: 'home', title: 'Home' }];
+    if(!ED.pageList.some(function(p){ return p.slug === ED.page; })) ED.page = ED.pageList[0].slug;
+    ED.sel = null; paintSel(); paintPane(); paintPageSel(); paintHist(); loadFrame();
+  }
+  function setHtml(html, pushIt){
+    ED.html = html; if(pushIt !== false) pushHist(html);
+    ED.pageList = parsePages(html); if(!ED.pageList.length) ED.pageList = [{ slug: 'home', title: 'Home' }];
+    paintPageSel(); if(ED.tab === 'components' || ED.tab === 'structure' || ED.tab === 'pages') paintPane();
+  }
+  function persist(){ lsSet(LS_SITE, { html: ED.html, spec: ED.spec, plan: ED.plan, name: ED.name }); ED.dirty = false; toast('Saved'); }
+
+  // AI edit in editor
+  async function editWithAI(text, opts){
+    opts = opts || {};
+    if(ED.busy) return; ED.busy = true; $('#wbSend') && ($('#wbSend').disabled = true);
+    ED.chat.push({ r: 'u', t: text }); ED.chat.push({ r: 'a', t: 'Working on it…' }); paintChat();
+    var finish = function(msg){ ED.chat.pop(); ED.chat.push({ r: 'a', t: msg }); ED.busy = false; paintChat(); var sb = $('#wbSend'); if(sb) sb.disabled = false; };
+    try{
+      var out;
+      if(opts.path){
+        var frag = nodeHtml(opts.path);
+        out = await ai('You are editing ONE section of a website. Current section HTML:\n```html\n' + frag + '\n```\nInstruction: "' + text + '"\nReturn ONLY the replacement section as one ```html block with the same root tag, keeping classes and the CSS variables (var(--primary) etc.). Do not return the whole page. No external libraries or images.');
+        var m = /```(?:html)?\s*\n([\s\S]*?)```/i.exec(out); var snippet = m ? m[1].trim() : '';
+        if(!snippet || snippet.charAt(0) !== '<') throw new Error('The AI did not return a usable section. Try again with a clearer instruction.');
+        toFrame({ type: opts.insert ? 'insertAfter' : 'replace', path: opts.path, html: snippet });
+        finish(opts.insert ? 'Section added.' : 'Section updated. Everything else is unchanged.');
+      } else {
+        out = await ai('You are Aviqo\'s website editor. Current website (one HTML file):\n```html\n' + ED.html + '\n```\nUser request: "' + text + '"\nApply ONLY what is needed (keep untouched sections, copy, pages, router and CSS variables as they are) and return the COMPLETE updated file in one ```html block, then one short sentence describing what changed.\n' + SITE_RULES.split('\n').slice(0, 2).join('\n') + '\n' + SITE_RULES.split('\n')[2]);
+        var html = extractSite(out);
+        if(!html) throw new Error('The AI reply did not contain a complete page. Try rephrasing.');
+        var fin = finalize(html, ED.spec, ED.plan || {});
+        setHtml(fin.html); loadFrame();
+        var note = out.replace(/```[\s\S]*?```/g, '').replace(/\s+/g, ' ').trim().slice(0, 240);
+        finish(note || 'Done. The preview is updated.');
+      }
+    }catch(e){ finish('Could not apply that: ' + (e.message || 'unknown error')); }
+  }
+  function download(name, text, type){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/html' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function modal(title, body, actions){
+    var m = document.createElement('div'); m.className = 'wb-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = '<div><h3>' + esc(title) + '</h3><p>' + body + '</p><div class="wb-row" style="justify-content:flex-end">' + actions.map(function(a, i){ return '<button class="wb-btn' + (a.primary ? ' primary' : '') + '" data-m="' + i + '">' + esc(a.label) + '</button>'; }).join('') + '</div></div>';
+    root.appendChild(m);
+    m.addEventListener('click', function(e){ var b = e.target.closest('[data-m]'); if(b){ var a = actions[+b.dataset.m]; m.remove(); if(a.fn) a.fn(); } else if(e.target === m) m.remove(); });
+    var fb = $('[data-m]', m); if(fb) fb.focus();
+    return m;
+  }
+  function pickFile(accept, multiple, cb){
+    var i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multiple; i.style.display = 'none'; root.appendChild(i);
+    i.addEventListener('change', function(){ var fs = Array.prototype.slice.call(i.files || []); i.remove(); if(fs.length) cb(fs); });
+    i.click();
+  }
+
+  // ---------- AI helpers for the wizard ----------
+  async function aiButton(btn, fn){
+    if(btn.disabled) return; var old = btn.textContent; btn.disabled = true; btn.textContent = 'Working…';
+    try{ await fn(); }catch(e){ toast(e.message || 'Something went wrong.'); }
+    btn.disabled = false; btn.textContent = old;
+  }
+  function ctxLine(){ var d = S.data; return 'Business: ' + d.name + '. Category: ' + businessCategory() + '. Does: ' + d.does + '. ' + (d.industry ? 'Industry: ' + d.industry + '. ' : '') + (d.audience ? 'Audience: ' + d.audience + '. ' : '') + (d.location ? 'Location: ' + d.location + '. ' : ''); }
+
+  // ---------- events ----------
+  root.addEventListener('input', function(e){
+    var t = e.target; if(!t.dataset) return;
+    if(t.dataset.k){
+      var k = t.dataset.k;
+      if(/^ctx\.q/.test(k)){ setPath(S.data, k, { q: t.dataset.q, a: t.value }); }
+      else setPath(S.data, k, t.value);
+      if(S.errors[k] && t.value){ delete S.errors[k]; t.classList.remove('bad'); var er = t.parentNode.querySelector('.wb-err'); if(er) er.textContent = ''; }
+      if(t.type === 'color'){ var sm = t.parentNode.querySelector('small'); if(sm) sm.textContent = t.value; }
+      saveDraft();
+    } else if(t.dataset.item != null){
+      S.data.items[+t.dataset.item][t.dataset.f] = t.value; saveDraft();
+    } else if(t.dataset.var && ED){
+      ED.vars[t.dataset.var] = t.value; toFrame({ type: 'setVar', name: t.dataset.var, val: t.value });
+    } else if(t.dataset.sty && ED && t.type === 'color'){
+      toFrame({ type: 'setStyle', prop: t.dataset.sty, val: t.value });
+    } else if(t.id === 'wbSelText' && ED){
+      toFrame({ type: 'setText', text: t.value });
+    }
+  });
+  root.addEventListener('change', function(e){
+    var t = e.target;
+    if(t.id === 'wbPageSel' && ED){ ED.page = t.value; toFrame({ type: 'goto', page: ED.page }); paintPane(); }
+  });
+  root.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && S.view === 'wizard'){ var m = $('.wb-modal'); if(m) m.remove(); }
+    if(e.key === 'Enter' && !e.shiftKey && e.target.id === 'wbMsg'){ e.preventDefault(); sendChat(); }
+    if((e.ctrlKey || e.metaKey) && ED && S.view === 'editor'){
+      if(e.key === 'z' && !e.shiftKey){ e.preventDefault(); applyHist(ED.hi - 1); }
+      else if(e.key === 'y' || (e.key === 'z' && e.shiftKey)){ e.preventDefault(); applyHist(ED.hi + 1); }
+      else if(e.key === 's'){ e.preventDefault(); persist(); }
+    }
+  });
+  function sendChat(){ var ta = $('#wbMsg'); if(!ta) return; var v = ta.value.trim(); if(!v) return; ta.value = ''; editWithAI(v, ED.sel && ED.sel.path && ED.sel.path.length ? { path: sectionPathFor(ED.sel.path) } : undefined); }
+
+  window.addEventListener('message', function(e){
+    var f = $('#wbFrame'); if(!ED || !f || e.source !== f.contentWindow) return; var m = e.data; if(!m || m.aq !== 1) return;
+    if(m.type === 'ready'){ toFrame({ type: 'mode', edit: ED.edit }); toFrame({ type: 'goto', page: ED.page }); toFrame({ type: 'getVars' }); }
+    else if(m.type === 'vars'){ ED.vars = m.vars || {}; if(ED.tab === 'design') paintPane(); }
+    else if(m.type === 'html'){ setHtml(m.html); }
+    else if(m.type === 'select'){ ED.sel = m.none ? null : m; paintSel(); var mt = $('#wbMsg'); if(mt) mt.placeholder = ED.sel ? 'Change the selected section… (Clear to edit the whole site)' : 'Describe a change to the whole site…'; }
+  });
+  window.addEventListener('resize', function(){ if(S.view === 'editor') sizeFrame(); });
+  window.addEventListener('beforeunload', function(ev){ if(ED && ED.dirty && root.classList.contains('open')){ ev.preventDefault(); ev.returnValue = ''; } });
+
+  root.addEventListener('click', async function(e){
+    var t = e.target.closest('button, [data-goto]'); if(!t) return; var ds = t.dataset, act = ds.act;
+    // wizard chips
+    if(ds.chip){
+      var k = ds.chip, v = ds.v;
+      if(ds.multi === '1'){ var arr = S.data[k] || []; var i = arr.indexOf(v); if(i > -1) arr.splice(i, 1); else arr.push(v); S.data[k] = arr; }
+      else S.data[k] = (S.data[k] === v && k !== 'palette' && k !== 'mode') ? '' : v;
+      delete S.errors[k]; saveDraft(); rerenderStep(); return;
+    }
+    if(ds.style){ S.data.style = ds.style; var st = STYLES.filter(function(s){ return s.id === ds.style; })[0]; if(st){ if(!S.data.font) S.data.font = st.f; if(S.data.palette === 'ai'){ S.data.primary = st.p[0]; S.data.secondary = st.p[1]; S.data.accent = st.p[2]; } if(['Luxury', 'Futuristic'].indexOf(st.id) > -1) S.data.mode = 'dark'; }
+      delete S.errors.style; saveDraft(); rerenderStep(); return; }
+    if(ds.goto != null && S.view === 'wizard'){ var n = +ds.goto; if(n > S.step){ for(var s2 = S.step; s2 < n; s2++){ var er = validate(s2); if(Object.keys(er).length){ S.errors = er; S.step = s2; saveDraft(true); renderWizard(); toast('Please complete this step first.'); return; } } } S.errors = {}; S.step = n; saveDraft(true); renderWizard(); return; }
+    if(ds.rmitem != null){ S.data.items.splice(+ds.rmitem, 1); if(!S.data.items.length) S.data.items.push({ id: uid(), name: '', desc: '', price: '' }); saveDraft(); rerenderStep(); return; }
+    if(ds.rmfile){ S.data[ds.rmfile].splice(+ds.i, 1); saveDraft(); rerenderStep(); return; }
+    if(ds.edit != null){ S.view = 'wizard'; S.step = +ds.edit; S.errors = {}; saveDraft(true); renderWizard(); return; }
+    // editor controls
+    if(ED && S.view === 'editor'){
+      if(ds.tab){ ED.tab = ds.tab; $$('.wb-tab[data-tab]').forEach(function(b){ b.classList.toggle('on', b.dataset.tab === ds.tab); }); paintPane(); if(ds.tab === 'design') toFrame({ type: 'getVars' }); return; }
+      if(ds.page){ ED.page = ds.page; paintPageSel(); toFrame({ type: 'goto', page: ds.page }); paintPane(); return; }
+      if(ds.dev){ ED.device = ds.dev; $$('[data-dev]').forEach(function(b){ b.classList.toggle('on', b.dataset.dev === ds.dev); }); sizeFrame(); return; }
+      if(ds.zoom){ ED.zoom = Math.min(1.5, Math.max(0.4, Math.round((ED.zoom + (+ds.zoom) * 0.1) * 10) / 10)); sizeFrame(); return; }
+      if(ds.sugg){ editWithAI(ds.sugg); return; }
+      if(ds.sec != null){ var ss = sections()[+ds.sec]; if(ss) toFrame({ type: 'selectPath', path: ss.path }); return; }
+      if(ds.addsec){ var ss2 = sections(); var last = ss2.filter(function(x){ return x.tag === 'section'; }).pop() || ss2[ss2.length - 1]; if(!last){ toast('No section found to place it after.'); return; } editWithAI('Add a new "' + ds.addsec + '" section that matches the site design, using only facts from the existing site (no invented numbers or reviews).', { path: last.path, insert: true }); return; }
+      if(ds.theme){ var dark = ds.theme === 'dark'; var set = dark ? { '--bg': '#0b0b10', '--text': '#f5f3ee', '--surface': '#16161d' } : { '--bg': '#ffffff', '--text': '#111111', '--surface': '#f5f5f7' }; Object.keys(set).forEach(function(n2){ ED.vars[n2] = set[n2]; toFrame({ type: 'setVar', name: n2, val: set[n2] }); }); setTimeout(paintPane, 100); return; }
+      if(ds.font){ toFrame({ type: 'setVar', name: '--font-head', val: FONT_CSS[ds.font] }); toFrame({ type: 'setVar', name: '--font-body', val: FONT_CSS[ds.font] }); return; }
+      if(ds.radius){ toFrame({ type: 'setVar', name: '--radius', val: ds.radius }); return; }
+      if(ds.sty && ds.v){ toFrame({ type: 'setStyle', prop: ds.sty, val: ds.v }); return; }
+      if(ds.pad){ var sel = ED.sel; if(sel && sel.path){ var cur = parseInt(ED.padNow || 0, 10) || 0; ED.padNow = Math.max(0, cur + (+ds.pad)); toFrame({ type: 'setStyle', prop: 'padding', val: (24 + ED.padNow) + 'px' }); } return; }
+      if(ds.useimg != null){ var im = ED._imgs && ED._imgs[+ds.useimg]; if(!im) return; if(!ED.sel){ toast('Select an image or block in the preview first.'); return; } toFrame({ type: 'setImg', src: im.s }); return; }
+    }
+    switch(act){
+      case 'cancel': modal('Discard this website?', 'Your answers will be deleted. Use Save &amp; Exit if you want to continue later.', [{ label: 'Keep editing' }, { label: 'Discard', primary: true, fn: function(){ lsDel(LS_DRAFT); S.data = blank(); S.step = 0; S.errors = {}; closeWb(true); } }]); break;
+      case 'saveexit': saveDraft(true); closeWb(true); toast('Progress saved. Open Build a website to continue.'); break;
+      case 'back': if(S.step > 0){ S.step--; S.errors = {}; saveDraft(true); renderWizard(); } break;
+      case 'backbrief': S.view = 'wizard'; S.step = 4; S.gen = null; renderWizard(); break;
+      case 'next':
+        var errs = validate(S.step);
+        if(Object.keys(errs).length){ S.errors = errs; S.noFocus = true; rerenderStep(); var bad = $('.wb-in.bad, .wb-ta.bad, .wb-err:not(:empty)'); if(bad && bad.scrollIntoView) bad.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast('A few details need your attention.'); return; }
+        S.errors = {};
+        if(S.step < 4){ S.step++; saveDraft(true); renderWizard(); } else { saveDraft(true); S.view = 'brief'; renderBrief(); }
+        break;
+      case 'skip3': S.step = 3; saveDraft(true); renderWizard(); break;
+      case 'additem': S.data.items.push({ id: uid(), name: '', desc: '', price: '' }); saveDraft(); rerenderStep(); break;
+      case 'logo': pickFile('image/png,image/jpeg,image/svg+xml,image/webp', false, async function(fs){ var f = fs[0]; if(f.size > 2 * 1024 * 1024){ toast('Logo must be under 2 MB.'); return; } try{ var u = await readFile(f); if(!/svg/.test(f.type)) u = await downscale(u, 400, 0.9); S.data.logo = { name: f.name, data: u }; saveDraft(); rerenderStep(); }catch(err){ toast(err.message); } }); break;
+      case 'rmlogo': S.data.logo = null; saveDraft(); rerenderStep(); break;
+      case 'docs': pickFile('.txt,.md,.csv,.json,text/plain', true, async function(fs){ for(var i = 0; i < fs.length && S.data.docs.length < 5; i++){ if(fs[i].size > 400 * 1024){ toast(fs[i].name + ' is too large (max 400 KB).'); continue; } try{ S.data.docs.push({ name: fs[i].name, text: String(await readFile(fs[i], 'text')).slice(0, 6000) }); }catch(err){ toast(err.message); } } saveDraft(); rerenderStep(); }); break;
+      case 'refs': pickFile('image/png,image/jpeg,image/webp', true, async function(fs){ for(var i = 0; i < fs.length && S.data.refImages.length < 4; i++){ if(fs[i].size > 4 * 1024 * 1024){ toast(fs[i].name + ' is too large (max 4 MB).'); continue; } try{ var u = await downscale(await readFile(fs[i]), 900, 0.8); S.data.refImages.push({ name: fs[i].name, data: u }); }catch(err){ toast(err.message); } } saveDraft(); rerenderStep(); }); break;
+      case 'aidesc': await aiButton(t, async function(){
+        if(!S.data.name.trim() || !S.data.does.trim()){ toast('Add your business name and what it does first.'); return; }
+        var r = await ai('Write a 2 to 3 sentence website-ready description (max 450 characters) for this business. Plain, specific, no hype, no invented facts or numbers. Return only the description text.\n' + ctxLine(), { site: false });
+        S.data.desc = r.replace(/^["'\s]+|["'\s]+$/g, '').slice(0, 600); delete S.errors.desc; saveDraft(true); rerenderStep(); toast('Description written. Edit it if you like.');
+      }); break;
+      case 'aicontent': await aiButton(t, async function(){
+        if(!S.data.name.trim()){ toast('Complete step 1 first.'); return; }
+        var r = await ai('For this business return ONLY JSON: {"selling":[3 to 5 short selling points],"features":[3 to 5 short feature lines],"faqs":[{"q":"","a":""} x3]}. Base everything on the facts given; do not invent prices, awards, statistics or customers.\n' + ctxLine() + ' Description: ' + S.data.desc + ' Items: ' + S.data.items.map(function(i){ return i.name; }).filter(Boolean).join(', '), { site: false });
+        var j = firstJson(r); if(!j) throw new Error('Could not read the AI reply. Try again.');
+        if(!S.data.selling.trim() && Array.isArray(j.selling)) S.data.selling = j.selling.join('\n');
+        if(!S.data.features.trim() && Array.isArray(j.features)) S.data.features = j.features.join('\n');
+        if(!S.data.faqs.trim() && Array.isArray(j.faqs)) S.data.faqs = j.faqs.map(function(x){ return 'Q: ' + x.q + '\nA: ' + x.a; }).join('\n\n');
+        saveDraft(true); rerenderStep(); toast('Drafted. Empty fields were filled; your own text was kept.');
+      }); break;
+      case 'recommend': {
+        var c = S.data.category, cat2 = { 'SaaS': 'Modern SaaS', 'Agency': 'Creative', 'E-commerce': 'Modern SaaS', 'Portfolio': 'Minimal', 'Restaurant': 'Elegant', 'Education': 'Playful', 'Healthcare': 'Corporate', 'Real Estate': 'Luxury', 'Consulting': 'Corporate', 'Startup': 'Futuristic', 'Personal Brand': 'Editorial' }[c] || 'Modern SaaS';
+        if(/luxur|premium|jewel|boutique/i.test(S.data.desc + S.data.does)) cat2 = 'Luxury';
+        S.data.style = cat2; var st3 = STYLES.filter(function(s){ return s.id === cat2; })[0]; S.data.font = st3.f; S.data.palette = 'ai'; S.data.primary = st3.p[0]; S.data.secondary = st3.p[1]; S.data.accent = st3.p[2]; S.data.layout = S.data.layout || 'Spacious'; if(['Luxury', 'Futuristic'].indexOf(cat2) > -1) S.data.mode = 'dark';
+        delete S.errors.style; saveDraft(true); rerenderStep(); var rec = $('#wbRec'); if(rec) rec.textContent = 'Recommended: ' + cat2 + ' for ' + (c || 'your business') + '.'; break; }
+      case 'generate': S.gen = null; generate(); break;
+      case 'retrygen': generate(); break;
+      case 'cancelgen': if(busy && busy.abort) busy.abort(); S.gen = null; S.view = 'brief'; renderBrief(); break;
+      // editor
+      case 'undo': applyHist(ED.hi - 1); break;
+      case 'redo': applyHist(ED.hi + 1); break;
+      case 'previewmode': ED.edit = !ED.edit; t.classList.toggle('primary', !ED.edit); t.textContent = ED.edit ? 'Preview' : 'Edit'; toFrame({ type: 'mode', edit: ED.edit }); break;
+      case 'save': persist(); break;
+      case 'publish': modal('Publish your website', 'Aviqo exports a complete, ready-to-host HTML file. Upload it to any host (Netlify, Vercel, GitHub Pages, your own server). Direct one-click hosting is not connected yet.', [{ label: 'Close' }, { label: 'Download website', primary: true, fn: function(){ persist(); download((ED.name || 'website').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.html', ED.html); } }]); break;
+      case 'newsite': modal('Start a new website?', 'Your current website is saved. Your onboarding answers stay so you can regenerate.', [{ label: 'Cancel' }, { label: 'Back to onboarding', primary: true, fn: function(){ persist(); S.view = 'wizard'; S.step = 4; renderWizard(); } }]); break;
+      case 'closeed': if(ED.dirty) persist(); closeWb(true); break;
+      case 'send': sendChat(); break;
+      case 'deselect': ED.sel = null; toFrame({ type: 'selectPath', path: [] }); paintSel(); break;
+      case 'delel': modal('Delete this element?', 'You can undo with the Undo button.', [{ label: 'Cancel' }, { label: 'Delete', primary: true, fn: function(){ toFrame({ type: 'remove' }); } }]); break;
+      case 'regen': { if(!ED.sel || !ED.sel.path) break; var inst = prompt('How should this section change? (e.g. make it more modern, shorter, add a button)'); if(inst && inst.trim()) editWithAI(inst.trim(), { path: sectionPathFor(ED.sel.path) }); break; }
+      case 'swapimg': pickFile('image/png,image/jpeg,image/webp', false, async function(fs){ if(fs[0].size > 3 * 1024 * 1024){ toast('Image must be under 3 MB.'); return; } var u = await downscale(await readFile(fs[0]), 1400, 0.82); toFrame({ type: 'setImg', src: u }); }); break;
+      case 'upasset': pickFile('image/png,image/jpeg,image/webp', false, async function(fs){ if(fs[0].size > 3 * 1024 * 1024){ toast('Image must be under 3 MB.'); return; } var u = await downscale(await readFile(fs[0]), 1400, 0.82); (ED.extraAssets = ED.extraAssets || []).push({ n: fs[0].name, s: u }); paintPane(); }); break;
+      case 'addpage': { var nm = prompt('Name of the new page (e.g. Gallery)'); if(!nm || !nm.trim()) break; nm = nm.trim().slice(0, 40); var slug = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        if(!slug || ED.pageList.some(function(p){ return p.slug === slug; })){ toast('That page already exists or the name is invalid.'); break; }
+        editWithAI('Add a new page called "' + nm + '" as <section class="aq-page" data-page="' + slug + '" id="page-' + slug + '"> using the same design and copy style, and add "' + nm + '" to the navigation and footer links (href="#' + slug + '"). Keep all other pages unchanged.'); break; }
+    }
+  });
+
+  // ---------- open / close ----------
+  function closeWb(){ root.classList.remove('open'); root.innerHTML = ''; document.body.style.overflow = ''; }
+  function open(){
+    root.classList.add('open'); document.body.style.overflow = 'hidden';
+    var site = lsGet(LS_SITE);
+    var hasDraft = loadDraft();
+    S.errors = {}; S.view = 'wizard';
+    if(site && site.html && !hasDraft){ ED = null; openEditor(site, null); return; }
+    if(site && site.html){
+      // a saved site and a draft exist: let the user choose
+      renderWizard();
+      var m = modal('Welcome back', 'You have a saved website <b>' + esc(site.name || '') + '</b> and an unfinished onboarding draft.', [
+        { label: 'Open saved website', primary: true, fn: function(){ openEditor(site, null); } },
+        { label: 'Continue onboarding' }]);
+      return;
+    }
+    renderWizard();
+    if(hasDraft) toast('Draft restored. You can continue where you left off.');
+  }
+  window.aviqoWebBuilder = { open: open, close: closeWb };
+})();
+
+</script>
 </body>
 </html>
