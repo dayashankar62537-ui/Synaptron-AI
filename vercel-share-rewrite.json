@@ -2,6 +2,7 @@
   "rewrites": [
     { 
       "source": "/c/:id", 
-      "destination": "/chat.html" }
+      "destination": "/chat.html"
+    }
   ]
 }
