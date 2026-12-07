@@ -4629,6 +4629,29 @@
     ccWrite(d);
   };
 
+  // Shared chat page: https://www.aviqoai.com/c/<id> (or /chat?c=<id>) shows the whole conversation, read-only
+  (function(){
+    var m = /^\/c\/([A-Za-z0-9]{8,24})\/?$/.exec(location.pathname), id = m ? m[1] : new URLSearchParams(location.search).get('c');
+    if(!id || !/^[A-Za-z0-9]{8,24}$/.test(id)) return;
+    var note = document.createElement('div');
+    note.className = 'cc-shared-note';
+    note.textContent = 'Loading shared chat...';
+    body.appendChild(note);
+    fetch('/api/chat?share=' + encodeURIComponent(id)).then(function(r){ return r.json().then(function(d){ return { ok:r.ok, d:d }; }); }).then(function(x){
+      if(!x.ok || !x.d || !Array.isArray(x.d.msgs)) throw new Error((x.d && x.d.error) || 'This shared chat was not found.');
+      try{ document.title = (x.d.title || 'Shared chat') + ' | Aviqo AI'; }catch(e){}
+      note.innerHTML = 'Shared conversation from Aviqo AI. <a href="/chat">Start your own chat</a>';
+      ccSilent = true;
+      try{
+        x.d.msgs.forEach(function(msg){
+          if(msg.r === 'u') addUserMsg(msg.t, null);
+          else if(msg.site) addSiteCard(msg.site, msg.sum || '');
+          else addAiMsg(msg.t);
+          var el = body.lastElementChild; if(el && el.classList.contains('msg')) el.classList.add('cc-shared');
+        });
+      } finally { ccSilent = false; }
+    }).catch(function(err){ note.textContent = err.message || 'This shared chat could not be loaded.'; });
+  })();
   // Shared link: chat.html#s=<text> shows that answer once, without saving it to this browser's history
   (function(){
     var h = location.hash || '';
@@ -4639,7 +4662,7 @@
     history.replaceState(null, '', location.pathname + location.search);
     var note = document.createElement('div');
     note.className = 'cc-shared-note';
-    note.innerHTML = 'Shared from Aviqo AI. <a href="chat.html">Start your own chat</a>';
+    note.innerHTML = 'Shared from Aviqo AI. <a href="/chat">Start your own chat</a>';
     body.appendChild(note);
     ccSilent = true;
     try{ addAiMsg(text); } finally { ccSilent = false; }
@@ -4849,6 +4872,7 @@
     if(h.textContent !== t) h.textContent = t;
   }
   window.ccUpdateGreeting = ccUpdateGreeting;
+  window.ccReadChats = ccRead;   // used by the share feature (separate script)
   ccUpdateGreeting();
   setInterval(ccUpdateGreeting, 30000);
   document.addEventListener('visibilitychange', ccUpdateGreeting);
@@ -5950,7 +5974,7 @@
   // Social buttons are real links (target _blank) so they open on a normal click, even where popups are blocked.
   // The shared link always points to the public chat page, never to a file:// or preview address.
   var SHARE_MAX = 1200;
-  var PUBLIC_CHAT_URL = 'https://synaptron-ai.vercel.app/chat.html';
+  var PUBLIC_CHAT_URL = 'https://www.aviqoai.com/chat';
   function publicChatUrl(){
     var proto = location.protocol;
     if((proto === 'https:' || proto === 'http:') && location.hostname && location.hostname !== 'localhost'){
@@ -5967,9 +5991,38 @@
   }
   var sharePop = null;
   function closeShare(){ if(sharePop){ sharePop.remove(); sharePop = null; } }
-  function openShare(btn, text){
+  // Creates a short public link for the whole conversation: https://www.aviqoai.com/c/<id>. Falls back to the old text link if saving fails.
+  function chatShareOrigin(){
+    var proto = location.protocol;
+    return ((proto === 'https:' || proto === 'http:') && location.hostname && location.hostname !== 'localhost') ? location.origin : 'https://www.aviqoai.com';
+  }
+  async function createShareLink(text){
+    var d = window.ccReadChats ? window.ccReadChats() : { current:null, chats:[] }, c = d.chats.find(function(x){ return x.id === d.current; });
+    var msgs = c ? c.msgs.filter(function(m){ return m && (m.r === 'u' || m.r === 'a') && (m.t || m.site); }).map(function(m){
+      var o = { r: m.r, t: String(m.t || '') };
+      if(m.site){ o.site = m.site; o.sum = m.sum || ''; }
+      return o;
+    }) : [];
+    if(!msgs.length) msgs = [{ r:'a', t: text }];
+    var res = await fetch('/api/chat', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ action:'share', title: c ? c.title : text.slice(0, 60), msgs: msgs }) });
+    var data = await res.json().catch(function(){ return null; });
+    if(!res.ok || !data || !data.id) throw new Error((data && data.error) || 'Could not create the link.');
+    return chatShareOrigin() + '/c/' + data.id;
+  }
+  var shareBusy = false;
+  async function openShare(btn, text){
+    if(shareBusy) return;
+    shareBusy = true;
+    var url, linkOk = true;
+    btn.classList.add('done');
+    try{ url = await createShareLink(text); }
+    catch(err){ linkOk = false; url = shareLink(text); ccToast('Short link unavailable, using a long link instead.'); }
+    btn.classList.remove('done');
+    shareBusy = false;
+    showSharePop(btn, text, url, linkOk);
+  }
+  function showSharePop(btn, text, url, linkOk){
     closeShare();
-    var url = shareLink(text);
     var short = text.length > 200 ? text.slice(0, 200) + '...' : text;
     var title = text.length > 120 ? text.slice(0, 120) + '...' : text;
     var hrefs = {
@@ -5980,7 +6033,7 @@
     var pop = document.createElement('div');
     pop.className = 'cc-share-pop';
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Share this answer');
+    pop.setAttribute('aria-label', 'Share this chat');
     pop.innerHTML =
       '<div class="cc-share-title">Share</div>' +
       '<div class="cc-share-row">' +
@@ -5989,7 +6042,7 @@
         '<a class="cc-share-opt" data-s="linkedin" href="' + hrefs.linkedin + '" target="_blank" rel="noopener noreferrer"><span class="cc-share-ico">' + SHARE_ICON.linkedin + '</span><span class="cc-share-lbl">LinkedIn</span></a>' +
         '<a class="cc-share-opt" data-s="reddit" href="' + hrefs.reddit + '" target="_blank" rel="noopener noreferrer"><span class="cc-share-ico">' + SHARE_ICON.reddit + '</span><span class="cc-share-lbl">Reddit</span></a>' +
       '</div>' +
-      '<div class="cc-share-hint">Opens the site in a new tab. Sign in there and press Post to share. Anyone with the link can read this answer.</div>';
+      '<div class="cc-share-hint">' + (linkOk ? 'Anyone with the link can read this whole chat. It stays available until you ask us to remove it.' : 'Anyone with the link can read this answer.') + '</div>';
     document.body.appendChild(pop);
     sharePop = pop;
     var r = btn.getBoundingClientRect();
