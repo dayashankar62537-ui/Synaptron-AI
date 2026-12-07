@@ -1510,7 +1510,7 @@ const MAX_REPLY_TOKENS = 4096;       // enough room for complete code and tables
 // Verified brand identity. Added to every mode's system prompt so the founder and company facts stay correct.
 const AVIQO_IDENTITY = [
   'AVIQO.AI FOUNDER IDENTITY AND BRAND KNOWLEDGE (permanent reference for every mode)',
-  'Product: Aviqo.ai. Founder and creator: Chetan Gautam (Founder and Creator of Aviqo.ai). Country: India. Official website: https://synaptron-ai.vercel.app/. Category: Artificial Intelligence Platform.',
+  'Product: Aviqo.ai. Founder and creator: Chetan Gautam (Founder and Creator of Aviqo.ai). Country: India. Official website: https://www.aviqoai.com/. Category: Artificial Intelligence Platform.',
   'If asked who founded, created, owns or developed Aviqo.ai, or who the founder or CEO of Aviqo AI is, answer that Aviqo.ai was founded and created by Chetan Gautam, an Indian student entrepreneur who leads the vision and development of the Aviqo.ai AI platform.',
   'Never confuse companies. Vercel (hosting), OpenAI, Google, Microsoft, Groq and other model or API providers are separate organizations. Never present their founders as founders of Aviqo.ai, and never treat a hosting, model or API provider as the product owner.',
   'If asked about any company detail not in this reference, say it is not confirmed. Never invent company details, achievements, funding, employees or partnerships.',
@@ -3077,8 +3077,74 @@ async function handleChat(req, res) {
 }
 
 // Safety wrapper: any unexpected crash returns a readable JSON error instead of a raw server failure.
+// ---------------------------------------------------------------------
+// Shared chats: a short public link like /c/Ab3dE9xYz1Qw (ChatGPT style).
+// POST { action:'share', title, msgs:[{r,t,site,sum}] } -> { id }      GET /api/chat?share=<id> -> { title, msgs, ts }
+// ---------------------------------------------------------------------
+const SHARE_MAX_MSGS = 80;
+const SHARE_MAX_TEXT = 8000;
+const SHARE_MAX_SITE = 120000;
+const SHARE_MAX_TOTAL = 450000;
+function shareId() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  let id = '';
+  for (let i = 0; i < bytes.length; i++) id += chars[bytes[i] % chars.length];
+  return id;
+}
+function sanitizeShare(body) {
+  const msgs = [];
+  let total = 0;
+  const list = Array.isArray(body && body.msgs) ? body.msgs.slice(-SHARE_MAX_MSGS) : [];
+  for (const m of list) {
+    if (!m || (m.r !== 'u' && m.r !== 'a')) continue;
+    const out = { r: m.r, t: String(m.t == null ? '' : m.t).replace(/\u0000/g, '').slice(0, SHARE_MAX_TEXT) };
+    if (m.r === 'a' && typeof m.site === 'string' && m.site.length > 100) {
+      out.site = m.site.slice(0, SHARE_MAX_SITE);
+      out.sum = String(m.sum || '').slice(0, 600);
+    }
+    total += out.t.length + (out.site ? out.site.length : 0);
+    if (total > SHARE_MAX_TOTAL) break;
+    if (out.t || out.site) msgs.push(out);
+  }
+  const title = String((body && body.title) || 'Shared chat').replace(/[\u0000-\u001F]/g, ' ').trim().slice(0, 80) || 'Shared chat';
+  return { title, msgs };
+}
+async function handleShare(req, res) {
+  const ip = clientIp(req);
+  if (req.method === 'GET') {
+    const id = String((req.query && req.query.share) || '');
+    if (!/^[A-Za-z0-9]{8,24}$/.test(id)) return res.status(400).json({ error: 'Invalid link.' });
+    if (rateLimited(ip, 'shareget', 60, 60 * 1000)) return res.status(429).json({ error: 'Too many requests. Please try again in a moment.' });
+    try {
+      const raw = await redisCmd(['GET', 'share:' + id]);
+      if (!raw) return res.status(404).json({ error: 'This shared chat was not found. It may have been removed.' });
+      const d = JSON.parse(raw);
+      res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      return res.status(200).json({ title: d.title, msgs: d.msgs, ts: d.ts });
+    } catch (e) {
+      console.error('Share read failed', e && e.message);
+      return res.status(503).json({ error: 'Could not load this shared chat right now.' });
+    }
+  }
+  if (rateLimited(ip, 'sharemake', 12, 10 * 60 * 1000)) return res.status(429).json({ error: 'You are sharing too quickly. Please wait a few minutes.' });
+  const clean = sanitizeShare(req.body);
+  if (!clean.msgs.length) return res.status(400).json({ error: 'There is nothing to share yet.' });
+  try {
+    const id = shareId();
+    await redisCmd(['SET', 'share:' + id, JSON.stringify({ title: clean.title, msgs: clean.msgs, ts: Date.now() })]);
+    return res.status(200).json({ id });
+  } catch (e) {
+    console.error('Share save failed', e && e.message);
+    return res.status(503).json({ error: 'Could not create the link right now. Please try again.' });
+  }
+}
+
 export default async function handler(req, res) {
   try {
+    if (req.method === 'GET' && req.query && req.query.share) return await handleShare(req, res);
+    if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'share') return await handleShare(req, res);
     return await handleChat(req, res);
   } catch (err) {
     console.error('Unhandled chat error', err && err.stack ? err.stack : err);
