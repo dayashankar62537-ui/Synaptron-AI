@@ -1252,6 +1252,31 @@
   }
   .cc .cc-link:hover,.cc .cc-link.active{background:var(--surface-2);}
   .cc .cc-link[hidden]{display:none !important;}
+
+  .cc-pl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
+  .cc-pl-card{border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--surface);color:var(--text);display:flex;gap:12px;align-items:flex-start;}
+  .cc-pl-card h3{margin:0 0 4px;font:600 15px 'Inter',sans-serif;}
+  .cc-pl-card p{margin:0;color:var(--muted);font:400 13px/1.5 'Inter',sans-serif;}
+  .cc-pl-card .info{flex:1;min-width:0;}
+  .cc-pl-sw{flex:none;width:38px;height:22px;border-radius:12px;border:0;background:var(--border-hi);position:relative;cursor:pointer;transition:background .15s;}
+  .cc-pl-sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;}
+  .cc-pl-sw[aria-checked="true"]{background:var(--text);}
+  .cc-pl-sw[aria-checked="true"]::after{transform:translateX(16px);}
+
+  .cc-pl-tabs{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--surface-2);margin-bottom:22px;}
+  .cc-pl-tabs button{border:0;background:none;color:var(--text);padding:6px 14px;border-radius:8px;font:500 14px 'Inter',sans-serif;cursor:pointer;}
+  .cc-pl-tabs button.on{background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.12);}
+  .cc-pl-sec{display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;font:600 16px 'Inter',sans-serif;color:var(--text);}
+  .cc-pl-row{display:flex;align-items:center;gap:14px;padding:12px 8px;border-radius:12px;color:var(--text);}
+  .cc-pl-row:hover{background:var(--surface-2);}
+  .cc-pl-ico{flex:none;width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font:700 15px 'Inter',sans-serif;}
+  .cc-pl-row .info{flex:1;min-width:0;}
+  .cc-pl-row h3{margin:0;font:600 15px 'Inter',sans-serif;display:flex;align-items:center;gap:6px;}
+  .cc-pl-row h3 svg{width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2;}
+  .cc-pl-row p{margin:2px 0 0;color:var(--muted);font:400 13px/1.4 'Inter',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .cc-pl-row small{color:var(--muted-2);font:400 12px 'Inter',sans-serif;}
+  .cc-pl-add{flex:none;width:30px;height:30px;border-radius:8px;border:0;background:var(--surface-2);color:var(--text);font-size:18px;cursor:pointer;}
+  .cc-pl-add.on{background:var(--text);color:var(--bg);font-size:14px;}
   /* Projects view */
   .cc-projects{position:absolute;left:0;right:0;bottom:0;top:52px;z-index:5;background:var(--bg);overflow:auto;padding:28px 20px 40px;}
   .cc-projects[hidden]{display:none;}
@@ -2069,6 +2094,10 @@
       <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
       Projects
     </button>
+    <button class="cc-link" id="ccPluginsLink" type="button">
+      <svg viewBox="0 0 24 24"><path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 01-10 0zM12 17v4"/></svg>
+      Plugins
+    </button>
 
     <div class="cc-section">Recents</div>
     <input class="cc-history-search" id="ccHistorySearch" type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off">
@@ -2167,6 +2196,17 @@
           <select id="ccPjSort"><option value="new">Newest</option><option value="old">Oldest</option><option value="az">A-Z</option></select>
         </div>
         <div id="ccPjList"></div>
+      </div>
+    </section>
+
+    <section class="cc-projects" id="ccPlugins" hidden aria-label="Plugins">
+      <div class="cc-pj-wrap" style="max-width:720px">
+        <div class="cc-pj-head"><h2>Plugins</h2></div>
+        <div class="cc-pj-bar"><input id="ccPlSearch" type="search" placeholder="Search" autocomplete="off"></div>
+        <div class="cc-pl-tabs" id="ccPlTabs">
+          <button type="button" class="on" data-t="all">All</button><button type="button" data-t="connector">Connectors</button><button type="button" data-t="skill">Skills</button>
+        </div>
+        <div id="ccPlList"></div>
       </div>
     </section>
 
@@ -6196,6 +6236,54 @@
   // any other sidebar click (new chat, recents, mode) returns to the chat view
   document.getElementById('ccSide').addEventListener('click',function(e){ if(!e.target.closest('#ccProjectsLink') && !panel.hidden && e.target.closest('.cc-link,.cc-recents')) close(); });
   if(location.hash==='#projects') open();
+})();
+</script>
+<script>
+(function(){
+  var panel=document.getElementById('ccPlugins'); if(!panel) return;
+  var link=document.getElementById('ccPluginsLink'), list=document.getElementById('ccPlList');
+  var tab='all';
+  var PL=[
+    {id:'github',name:'GitHub',type:'connector',desc:'Built-in integration',by:'By Anthropic',c:'#24292f',l:'G',mine:1,def:1},
+    {id:'smb',name:'Small Business',type:'skill',desc:'Connectors & skills',by:'anthropics/knowledge-work-plugins',c:'#d9623b',l:'S',mine:1,def:1},
+    {id:'gdrive',name:'Google Drive',type:'connector',desc:'Search, read, and upload files instantly',by:'By Google',c:'#1a73e8',l:'D'},
+    {id:'gmail',name:'Gmail',type:'connector',desc:'Draft replies, summarize threads, & search',by:'By Google',c:'#d93025',l:'M'},
+    {id:'notion',name:'Notion',type:'connector',desc:'Connect your Notion workspace to search, update and more',by:'By Notion',c:'#111',l:'N'},
+    {id:'gdocs',name:'Google Docs',type:'connector',desc:'Edit, comment on, and summarize your docs',by:'By Google',c:'#4285f4',l:'D'},
+    {id:'atlassian',name:'Atlassian',type:'connector',desc:'Search, read and update Jira, Confluence, and more',by:'By Atlassian',c:'#0052cc',l:'A'},
+    {id:'figma',name:'Figma',type:'connector',desc:'Generate diagrams and better code from designs',by:'By Figma',c:'#a259ff',l:'F'},
+    {id:'superpowers',name:'Superpowers',type:'skill',desc:'Core skills library for Claude Code: TDD, debugging and more',by:'Skills',c:'#555',l:'</>'}
+  ];
+  var CHECK='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>';
+  function key(){ var e=''; try{ var u=JSON.parse(localStorage.getItem('aviqo_user')||'null'); e=(u&&u.email)||''; }catch(_){} return 'aviqo_plugins2_'+e; }
+  function load(){ try{ var o=JSON.parse(localStorage.getItem(key())||'null'); if(o) return o; }catch(_){} var d={}; PL.forEach(function(p){ if(p.def) d[p.id]=true; }); return d; }
+  function save(o){ try{ localStorage.setItem(key(),JSON.stringify(o)); }catch(_){} }
+  function row(p,st){
+    var on=!!st[p.id];
+    return '<div class="cc-pl-row"><div class="cc-pl-ico" style="background:'+p.c+'">'+p.l.replace('<','&lt;').replace('>','&gt;')+'</div><div class="info"><h3>'+p.name+CHECK+'</h3><p>'+p.desc+'</p><small>'+(p.type==='connector'?'Connector':'Skill')+' · '+p.by+'</small></div><button class="cc-pl-add'+(on?' on':'')+'" data-id="'+p.id+'" title="'+(on?'Remove':'Add')+'" aria-label="'+(on?'Remove ':'Add ')+p.name+'">'+(on?'&#10003;':'+')+'</button></div>';
+  }
+  function render(){
+    var q=document.getElementById('ccPlSearch').value.trim().toLowerCase(), st=load();
+    var a=PL.filter(function(p){ return (tab==='all'||p.type===tab) && (!q||(p.name+' '+p.desc).toLowerCase().indexOf(q)>-1); });
+    var mine=a.filter(function(p){return st[p.id];}), rest=a.filter(function(p){return !st[p.id];});
+    if(!a.length){ list.innerHTML='<div class="cc-pj-empty">No plugins found.</div>'; return; }
+    list.innerHTML=(mine.length?'<div class="cc-pl-sec">Your plugins</div>'+mine.map(function(p){return row(p,st);}).join(''):'')+
+      (rest.length?'<div class="cc-pl-sec" style="margin-top:22px">Most used</div>'+rest.map(function(p){return row(p,st);}).join(''):'');
+  }
+  function open(){ panel.hidden=false; link.classList.add('active'); render(); }
+  function close(){ panel.hidden=true; link.classList.remove('active'); }
+  link.addEventListener('click',function(){ panel.hidden?open():close(); });
+  list.addEventListener('click',function(e){
+    var b=e.target.closest('.cc-pl-add'); if(!b) return;
+    var st=load(); st[b.dataset.id]=!st[b.dataset.id]; save(st); render();
+  });
+  document.getElementById('ccPlTabs').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return; tab=b.dataset.t;
+    this.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); render();
+  });
+  document.getElementById('ccPlSearch').addEventListener('input',render);
+  document.getElementById('ccSide').addEventListener('click',function(e){ if(!e.target.closest('#ccPluginsLink') && !panel.hidden && e.target.closest('.cc-link,.cc-recents')) close(); });
+  document.getElementById('ccProjectsLink').addEventListener('click',function(){ close(); });
 })();
 </script>
 </body>
