@@ -3330,9 +3330,15 @@ const CONNECTORS = (() => {
     try {
       if (act === 'status') {
         const cfg = {}; IDS.forEach((id) => { cfg[id] = configured(C[id]); });
-        ensureMe();
-        const conn = {}; (await connectedIds(me)).forEach((id) => { conn[id] = true; });
-        return json(res, 200, { signedIn: true, configured: cfg, connected: conn });
+        if (!SECRET) return json(res, 200, { signedIn: false, configured: cfg, connected: {}, problem: 'SESSION_SECRET is missing in Vercel. Add it (any long random text) and redeploy.' });
+        try {
+          ensureMe();
+          const conn = {}; (await connectedIds(me)).forEach((id) => { conn[id] = true; });
+          return json(res, 200, { signedIn: true, configured: cfg, connected: conn });
+        } catch (err) {
+          console.error('connectors status', err && err.message);
+          return json(res, 200, { signedIn: false, configured: cfg, connected: {}, problem: 'Storage problem: ' + String((err && err.message) || err).slice(0, 80) + '. Check UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.' });
+        }
       }
       if (act === 'connect') {
         const c = C[q.id], back = safeBack(q.back);
