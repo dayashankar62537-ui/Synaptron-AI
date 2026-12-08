@@ -1250,8 +1250,34 @@
     display:flex; align-items:center; gap:10px; width:100%; padding:9px 10px; border:0; border-radius:10px;
     background:none; color:var(--text); font:500 14px 'Inter',sans-serif; text-align:left; cursor:pointer; white-space:nowrap;
   }
-  .cc .cc-link:hover{background:var(--surface-2);}
+  .cc .cc-link:hover,.cc .cc-link.active{background:var(--surface-2);}
   .cc .cc-link[hidden]{display:none !important;}
+  /* Projects view */
+  .cc-projects{position:absolute;left:0;right:0;bottom:0;top:52px;z-index:5;background:var(--bg);overflow:auto;padding:28px 20px 40px;}
+  .cc-projects[hidden]{display:none;}
+  .cc-pj-wrap{max-width:860px;margin:0 auto;}
+  .cc-pj-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;}
+  .cc-pj-head h2{font:600 26px 'Inter',sans-serif;margin:0;color:var(--text);}
+  .cc-pj-new{border:0;border-radius:10px;padding:9px 16px;background:var(--text);color:var(--bg);font:600 14px 'Inter',sans-serif;cursor:pointer;}
+  .cc-pj-bar{display:flex;gap:10px;margin-bottom:22px;}
+  .cc-pj-bar input{flex:1;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:400 14px 'Inter',sans-serif;}
+  .cc-pj-bar select{padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:400 14px 'Inter',sans-serif;}
+  .cc-pj-empty{text-align:center;color:var(--muted);padding:70px 10px;font:400 15px/1.6 'Inter',sans-serif;}
+  .cc-pj-empty svg{width:40px;height:40px;stroke:currentColor;fill:none;stroke-width:1.5;margin-bottom:12px;stroke-linecap:round;stroke-linejoin:round;}
+  .cc-pj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+  .cc-pj-card{border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--surface);color:var(--text);position:relative;}
+  .cc-pj-card h3{margin:0 0 6px;font:600 15px 'Inter',sans-serif;}
+  .cc-pj-card p{margin:0 0 10px;color:var(--muted);font:400 13px/1.5 'Inter',sans-serif;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+  .cc-pj-card small{color:var(--muted-2);font:400 12px 'Inter',sans-serif;}
+  .cc-pj-del{position:absolute;top:10px;right:10px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px;}
+  .cc-pj-form{display:none;border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--surface);margin-bottom:20px;}
+  .cc-pj-form.open{display:block;}
+  .cc-pj-form input,.cc-pj-form textarea{width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:400 14px 'Inter',sans-serif;}
+  .cc-pj-form textarea{min-height:80px;resize:vertical;}
+  .cc-pj-form .row{display:flex;gap:8px;justify-content:flex-end;}
+  .cc-pj-form button{border:1px solid var(--border);border-radius:10px;padding:8px 14px;background:none;color:var(--text);font:500 13px 'Inter',sans-serif;cursor:pointer;}
+  .cc-pj-form button.pri{background:var(--text);color:var(--bg);border-color:var(--text);}
+
   .cc-stage .teacher-panel{flex:1;min-height:0;display:flex;position:relative;}
   .cc-stage .teacher-panel[hidden]{display:none;}
   #teacherHost{position:absolute;inset:0 0 8px 0;}
@@ -2039,17 +2065,9 @@
       <svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H10v6H5a1 1 0 01-1-1z"/></svg>
       Home
     </a>
-    <a class="cc-link" href="index.html#capabilities">
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-      Capabilities
-    </a>
-    <a class="cc-link" href="team-workspace.html">
-      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M21.5 20a6.5 6.5 0 00-4-6"/></svg>
-      Team
-    </a>
-    <button class="cc-link" id="ccTeacherLink" type="button" hidden>
-      <svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v5"/></svg>
-      Teacher Mode
+    <button class="cc-link" id="ccProjectsLink" type="button">
+      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+      Projects
     </button>
 
     <div class="cc-section">Recents</div>
@@ -2135,6 +2153,22 @@
         <svg class="ico-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
       </button>
     </header>
+
+    <section class="cc-projects" id="ccProjects" hidden aria-label="Projects">
+      <div class="cc-pj-wrap">
+        <div class="cc-pj-head"><h2>Projects</h2><button class="cc-pj-new" id="ccPjNew" type="button">+ New project</button></div>
+        <div class="cc-pj-form" id="ccPjForm">
+          <input id="ccPjName" type="text" placeholder="Project name" maxlength="80">
+          <textarea id="ccPjDesc" placeholder="Custom instructions or description (optional)"></textarea>
+          <div class="row"><button type="button" id="ccPjCancel">Cancel</button><button type="button" class="pri" id="ccPjSave">Create project</button></div>
+        </div>
+        <div class="cc-pj-bar">
+          <input id="ccPjSearch" type="search" placeholder="Search projects..." autocomplete="off">
+          <select id="ccPjSort"><option value="new">Newest</option><option value="old">Oldest</option><option value="az">A-Z</option></select>
+        </div>
+        <div id="ccPjList"></div>
+      </div>
+    </section>
 
     <div class="cc-stage is-empty" id="ccStage">
       <div class="cc-drop" id="ccDrop" hidden><span class="cc-drop-pill">Drop a file to attach it</span></div>
@@ -6118,5 +6152,51 @@
 </script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6472324691189516"
      crossorigin="anonymous"></script>
+<script>
+(function(){
+  var panel=document.getElementById('ccProjects'); if(!panel) return;
+  var link=document.getElementById('ccProjectsLink');
+  var list=document.getElementById('ccPjList');
+  var form=document.getElementById('ccPjForm');
+  function key(){ var e=''; try{ var u=JSON.parse(localStorage.getItem('aviqo_user')||'null'); e=(u&&u.email)||''; }catch(_){} return 'aviqo_projects_'+e; }
+  function load(){ try{ return JSON.parse(localStorage.getItem(key())||'[]'); }catch(_){ return []; } }
+  function save(a){ try{ localStorage.setItem(key(),JSON.stringify(a)); }catch(_){} }
+  function esc(t){ return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function render(){
+    var q=document.getElementById('ccPjSearch').value.trim().toLowerCase();
+    var sort=document.getElementById('ccPjSort').value;
+    var all=load();
+    var a=all.filter(function(p){return !q||(p.name+' '+p.desc).toLowerCase().indexOf(q)>-1;});
+    a.sort(function(x,y){return sort==='az'?x.name.localeCompare(y.name):sort==='old'?x.t-y.t:y.t-x.t;});
+    if(!a.length){
+      list.innerHTML='<div class="cc-pj-empty"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><div>'+(all.length?'No projects match your search.':'Looking to start a project?<br>Upload materials, set custom instructions, and organize sessions in one space.')+'</div></div>';
+      return;
+    }
+    list.innerHTML='<div class="cc-pj-grid">'+a.map(function(p){
+      return '<div class="cc-pj-card"><button class="cc-pj-del" data-id="'+p.id+'" title="Delete project" aria-label="Delete project">&times;</button><h3>'+esc(p.name)+'</h3><p>'+esc(p.desc||'No description')+'</p><small>Created '+new Date(p.t).toLocaleDateString()+'</small></div>';
+    }).join('')+'</div>';
+  }
+  function open(){ panel.hidden=false; link.classList.add('active'); render(); }
+  function close(){ panel.hidden=true; link.classList.remove('active'); form.classList.remove('open'); }
+  link.addEventListener('click',function(e){ e.stopPropagation(); panel.hidden?open():close(); });
+  document.getElementById('ccPjNew').addEventListener('click',function(){ form.classList.add('open'); document.getElementById('ccPjName').focus(); });
+  document.getElementById('ccPjCancel').addEventListener('click',function(){ form.classList.remove('open'); });
+  document.getElementById('ccPjSave').addEventListener('click',function(){
+    var n=document.getElementById('ccPjName'), d=document.getElementById('ccPjDesc');
+    if(!n.value.trim()){ n.focus(); return; }
+    var a=load(); a.push({id:'p'+Date.now(),name:n.value.trim(),desc:d.value.trim(),t:Date.now()}); save(a);
+    n.value=''; d.value=''; form.classList.remove('open'); render();
+  });
+  list.addEventListener('click',function(e){
+    var b=e.target.closest('.cc-pj-del'); if(!b) return;
+    if(confirm('Delete this project?')){ save(load().filter(function(p){return p.id!==b.dataset.id;})); render(); }
+  });
+  document.getElementById('ccPjSearch').addEventListener('input',render);
+  document.getElementById('ccPjSort').addEventListener('change',render);
+  // any other sidebar click (new chat, recents, mode) returns to the chat view
+  document.getElementById('ccSide').addEventListener('click',function(e){ if(!e.target.closest('#ccProjectsLink') && !panel.hidden && e.target.closest('.cc-link,.cc-recents')) close(); });
+  if(location.hash==='#projects') open();
+})();
+</script>
 </body>
 </html>
