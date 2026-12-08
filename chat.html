@@ -6326,7 +6326,7 @@
   var ERR={signin:'Please sign in to your Aviqo account first.',notsetup:'This connector is not set up on the server yet.',denied:'Connection was cancelled.',failed:'Connection did not finish. Please try again.'};
   function refresh(){
     return fetch('/api/chat?connectors=status',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
-      S.connected=j.connected||{}; S.configured=j.configured||{}; S.signedIn=!!j.signedIn; render();
+      S.connected=j.connected||{}; S.configured=j.configured||{}; S.signedIn=!!j.signedIn; if(j.problem) S.msg=j.problem; render();
     }).catch(function(){ S.msg='Could not reach the connectors server.'; render(); });
   }
   function row(p){
