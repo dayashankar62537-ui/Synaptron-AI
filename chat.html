@@ -5724,7 +5724,7 @@
         '<div class="cc-menu-sep"></div><button class="cc-menu-item" type="button" role="menuitem" data-act="plugins"><span>Manage plugins</span></button>';
     }
     draw({});
-    fetch('/api/connectors?action=status', { credentials:'same-origin' }).then(function(r){ return r.json(); }).then(function(j){ draw(j.connected || {}); }).catch(function(){});
+    fetch('/api/chat?connectors=status', { credentials:'same-origin' }).then(function(r){ return r.json(); }).then(function(j){ draw(j.connected || {}); }).catch(function(){});
   }
   plusBtn.addEventListener('click', function(e){
     e.stopPropagation();
@@ -6321,7 +6321,7 @@
   var S={connected:{},configured:{},signedIn:true,msg:''};
   var ERR={signin:'Please sign in to your Aviqo account first.',notsetup:'This connector is not set up on the server yet.',denied:'Connection was cancelled.',failed:'Connection did not finish. Please try again.'};
   function refresh(){
-    return fetch('/api/connectors?action=status',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
+    return fetch('/api/chat?connectors=status',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
       S.connected=j.connected||{}; S.configured=j.configured||{}; S.signedIn=!!j.signedIn; render();
     }).catch(function(){ S.msg='Could not reach the connectors server.'; render(); });
   }
@@ -6347,12 +6347,12 @@
     var id=b.dataset.id, p=PL.filter(function(x){return x.id===id;})[0]; S.msg='';
     if(S.connected[id]){
       if(!confirm('Disconnect '+p.name+'?')) return;
-      fetch('/api/connectors?action=disconnect&id='+id,{method:'POST',credentials:'same-origin'}).then(refresh);
+      fetch('/api/chat?connectors=disconnect&id='+id,{method:'POST',credentials:'same-origin'}).then(refresh);
       return;
     }
     if(!S.signedIn){ S.msg=ERR.signin; render(); return; }
     if(!S.configured[id]){ S.msg=p.name+': '+ERR.notsetup; render(); return; }
-    window.location.href='/api/connectors?action=connect&id='+id+'&back='+encodeURIComponent(location.pathname);
+    window.location.href='/api/chat?connectors=connect&id='+id+'&back='+encodeURIComponent(location.pathname);
   });
   (function(){
     var h=location.hash||'';
