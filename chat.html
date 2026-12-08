@@ -6244,39 +6244,58 @@
   var link=document.getElementById('ccPluginsLink'), list=document.getElementById('ccPlList');
   var tab='all';
   var PL=[
-    {id:'github',name:'GitHub',type:'connector',desc:'Built-in integration',by:'By Anthropic',c:'#24292f',l:'G',mine:1,def:1},
-    {id:'smb',name:'Small Business',type:'skill',desc:'Connectors & skills',by:'anthropics/knowledge-work-plugins',c:'#d9623b',l:'S',mine:1,def:1},
-    {id:'gdrive',name:'Google Drive',type:'connector',desc:'Search, read, and upload files instantly',by:'By Google',c:'#1a73e8',l:'D'},
-    {id:'gmail',name:'Gmail',type:'connector',desc:'Draft replies, summarize threads, & search',by:'By Google',c:'#d93025',l:'M'},
-    {id:'notion',name:'Notion',type:'connector',desc:'Connect your Notion workspace to search, update and more',by:'By Notion',c:'#111',l:'N'},
-    {id:'gdocs',name:'Google Docs',type:'connector',desc:'Edit, comment on, and summarize your docs',by:'By Google',c:'#4285f4',l:'D'},
-    {id:'atlassian',name:'Atlassian',type:'connector',desc:'Search, read and update Jira, Confluence, and more',by:'By Atlassian',c:'#0052cc',l:'A'},
-    {id:'figma',name:'Figma',type:'connector',desc:'Generate diagrams and better code from designs',by:'By Figma',c:'#a259ff',l:'F'},
-    {id:'superpowers',name:'Superpowers',type:'skill',desc:'Core skills library for Claude Code: TDD, debugging and more',by:'Skills',c:'#555',l:'</>'}
+    {id:'github',name:'GitHub',type:'connector',desc:'Read your repos, files and issues',by:'By GitHub',c:'#24292f',l:'G'},
+    {id:'gdrive',name:'Google Drive',type:'connector',desc:'Search and read your files',by:'By Google',c:'#1a73e8',l:'D'},
+    {id:'gmail',name:'Gmail',type:'connector',desc:'Search and read your emails',by:'By Google',c:'#d93025',l:'M'},
+    {id:'gdocs',name:'Google Docs',type:'connector',desc:'Read and summarize your docs',by:'By Google',c:'#4285f4',l:'D'},
+    {id:'notion',name:'Notion',type:'connector',desc:'Search and read your Notion pages',by:'By Notion',c:'#111',l:'N'},
+    {id:'atlassian',name:'Atlassian',type:'connector',desc:'Jira and Confluence',by:'By Atlassian',c:'#0052cc',l:'A',soon:1},
+    {id:'figma',name:'Figma',type:'connector',desc:'Designs to code',by:'By Figma',c:'#a259ff',l:'F',soon:1}
   ];
   var CHECK='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>';
-  function key(){ var e=''; try{ var u=JSON.parse(localStorage.getItem('aviqo_user')||'null'); e=(u&&u.email)||''; }catch(_){} return 'aviqo_plugins2_'+e; }
-  function load(){ try{ var o=JSON.parse(localStorage.getItem(key())||'null'); if(o) return o; }catch(_){} var d={}; PL.forEach(function(p){ if(p.def) d[p.id]=true; }); return d; }
-  function save(o){ try{ localStorage.setItem(key(),JSON.stringify(o)); }catch(_){} }
-  function row(p,st){
-    var on=!!st[p.id];
-    return '<div class="cc-pl-row"><div class="cc-pl-ico" style="background:'+p.c+'">'+p.l.replace('<','&lt;').replace('>','&gt;')+'</div><div class="info"><h3>'+p.name+CHECK+'</h3><p>'+p.desc+'</p><small>'+(p.type==='connector'?'Connector':'Skill')+' · '+p.by+'</small></div><button class="cc-pl-add'+(on?' on':'')+'" data-id="'+p.id+'" title="'+(on?'Remove':'Add')+'" aria-label="'+(on?'Remove ':'Add ')+p.name+'">'+(on?'&#10003;':'+')+'</button></div>';
+  var S={connected:{},configured:{},signedIn:true,msg:''};
+  var ERR={signin:'Please sign in to your Aviqo account first.',notsetup:'This connector is not set up on the server yet.',denied:'Connection was cancelled.',failed:'Connection did not finish. Please try again.'};
+  function refresh(){
+    return fetch('/api/connectors?action=status',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){
+      S.connected=j.connected||{}; S.configured=j.configured||{}; S.signedIn=!!j.signedIn; render();
+    }).catch(function(){ S.msg='Could not reach the connectors server.'; render(); });
+  }
+  function row(p){
+    var on=!!S.connected[p.id];
+    var btn=p.soon?'<span style="font-size:12px;color:var(--text-3,#999);padding:0 6px">Soon</span>':'<button class="cc-pl-add'+(on?' on':'')+'" data-id="'+p.id+'" title="'+(on?'Disconnect':'Connect')+'" aria-label="'+(on?'Disconnect ':'Connect ')+p.name+'">'+(on?'&#10003;':'+')+'</button>';
+    return '<div class="cc-pl-row"><div class="cc-pl-ico" style="background:'+p.c+'">'+p.l+'</div><div class="info"><h3>'+p.name+CHECK+'</h3><p>'+p.desc+'</p><small>Connector · '+p.by+'</small></div>'+btn+'</div>';
   }
   function render(){
-    var q=document.getElementById('ccPlSearch').value.trim().toLowerCase(), st=load();
+    var q=document.getElementById('ccPlSearch').value.trim().toLowerCase();
     var a=PL.filter(function(p){ return (tab==='all'||p.type===tab) && (!q||(p.name+' '+p.desc).toLowerCase().indexOf(q)>-1); });
-    var mine=a.filter(function(p){return st[p.id];}), rest=a.filter(function(p){return !st[p.id];});
-    if(!a.length){ list.innerHTML='<div class="cc-pj-empty">No plugins found.</div>'; return; }
-    list.innerHTML=(mine.length?'<div class="cc-pl-sec">Your plugins</div>'+mine.map(function(p){return row(p,st);}).join(''):'')+
-      (rest.length?'<div class="cc-pl-sec" style="margin-top:22px">Most used</div>'+rest.map(function(p){return row(p,st);}).join(''):'');
+    var mine=a.filter(function(p){return S.connected[p.id];}), rest=a.filter(function(p){return !S.connected[p.id];});
+    var m=S.msg?'<div class="cc-pj-empty" style="margin:0 0 14px;padding:10px 14px;text-align:left">'+S.msg+'</div>':'';
+    if(!a.length){ list.innerHTML=m+'<div class="cc-pj-empty">'+(tab==='skill'?'Skills are coming soon.':'No plugins found.')+'</div>'; return; }
+    list.innerHTML=m+(mine.length?'<div class="cc-pl-sec">Connected</div>'+mine.map(row).join(''):'')+
+      (rest.length?'<div class="cc-pl-sec" style="margin-top:22px">Available</div>'+rest.map(row).join(''):'');
   }
-  function open(){ panel.hidden=false; link.classList.add('active'); render(); }
+  function open(){ panel.hidden=false; link.classList.add('active'); render(); refresh(); }
   function close(){ panel.hidden=true; link.classList.remove('active'); }
-  link.addEventListener('click',function(){ panel.hidden?open():close(); });
+  link.addEventListener('click',function(){ S.msg=''; panel.hidden?open():close(); });
   list.addEventListener('click',function(e){
     var b=e.target.closest('.cc-pl-add'); if(!b) return;
-    var st=load(); st[b.dataset.id]=!st[b.dataset.id]; save(st); render();
+    var id=b.dataset.id, p=PL.filter(function(x){return x.id===id;})[0]; S.msg='';
+    if(S.connected[id]){
+      if(!confirm('Disconnect '+p.name+'?')) return;
+      fetch('/api/connectors?action=disconnect&id='+id,{method:'POST',credentials:'same-origin'}).then(refresh);
+      return;
+    }
+    if(!S.signedIn){ S.msg=ERR.signin; render(); return; }
+    if(!S.configured[id]){ S.msg=p.name+': '+ERR.notsetup; render(); return; }
+    window.location.href='/api/connectors?action=connect&id='+id+'&back='+encodeURIComponent(location.pathname);
   });
+  (function(){
+    var h=location.hash||'';
+    if(h.indexOf('#plugins')===0){
+      var m=/plugins-error=(\w+)/.exec(h); if(m) S.msg=ERR[m[1]]||ERR.failed;
+      history.replaceState(null,'',location.pathname+location.search); setTimeout(open,200);
+    }
+  })();
   document.getElementById('ccPlTabs').addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b) return; tab=b.dataset.t;
     this.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); render();
