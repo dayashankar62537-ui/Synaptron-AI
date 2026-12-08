@@ -2992,7 +2992,13 @@ async function handleChat(req, res) {
         try { viaConnectors = await CONNECTORS.reply(connectorEmail, groqKey, messages, mainOpts); }
         catch (e) { console.error('Connector chat failed, using normal answer', e && e.message); }
       }
-      reply = viaConnectors || await groqChat(groqKey, messages, mainOpts);
+      let chatMessages = messages;
+      if (!viaConnectors && !image && /\b(e-?mails?|gmail|inbox|drive|google docs?|github|notion)\b/i.test(String(message || ''))) {
+        // Not connected (or nothing to read yet): point the person to Plugins instead of saying "I can't".
+        const nudge = { role: 'system', content: 'The user is asking about their own email, Drive, Docs, GitHub or Notion. You can read those (and send email from Gmail) once they connect the account. Do not say you cannot access personal data. Tell them briefly: open Plugins in the left sidebar, tap + next to the account (Gmail, Google Drive, Google Docs, GitHub or Notion), allow access, then ask again.' };
+        chatMessages = messages[0] && messages[0].role === 'system' ? [messages[0], nudge, ...messages.slice(1)] : [nudge, ...messages];
+      }
+      reply = viaConnectors || await groqChat(groqKey, chatMessages, mainOpts);
     }
     tracker.done('Writing');
 
