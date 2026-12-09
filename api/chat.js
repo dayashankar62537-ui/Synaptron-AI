@@ -3377,9 +3377,62 @@ const CONNECTORS = (() => {
   return { handle, userFrom, reply };
 })();
 
+// ---------------------------------------------------------------------
+// Natural read-aloud voice (Google Cloud Text-to-Speech, Chirp 3 HD voices).
+// POST { action:'tts', text, lang, voice?, rate? } -> audio/mpeg
+// Needs GOOGLE_TTS_API_KEY (server-side only). Without it this answers 503 and the
+// page falls back to the browser's own voices, so nothing breaks.
+// ---------------------------------------------------------------------
+const TTS_LOCALES = {
+  en: 'en-IN', hi: 'hi-IN', pa: 'pa-IN', bn: 'bn-IN', gu: 'gu-IN', ta: 'ta-IN', te: 'te-IN', kn: 'kn-IN', ml: 'ml-IN',
+  ur: 'ur-IN', ar: 'ar-XA', zh: 'cmn-CN', ja: 'ja-JP', ko: 'ko-KR', ru: 'ru-RU', th: 'th-TH',
+  es: 'es-ES', fr: 'fr-FR', de: 'de-DE', pt: 'pt-BR', it: 'it-IT'
+};
+const TTS_VOICES = new Set(['Aoede', 'Kore', 'Leda', 'Zephyr', 'Sulafat', 'Charon', 'Puck', 'Fenrir', 'Orus', 'Algieba']);
+
+async function handleTts(req, res) {
+  const key = cleanEnv(process.env.GOOGLE_TTS_API_KEY);
+  if (!key) return res.status(503).json({ error: 'The natural voice is not set up on this server.' });
+  const ip = clientIp(req);
+  if (rateLimited(ip, 'tts', 80, 5 * 60 * 1000)) return res.status(429).json({ error: 'Too many voice requests. Please wait a moment.' });
+  const b = req.body || {};
+  const text = typeof b.text === 'string' ? b.text.trim() : '';
+  const locale = TTS_LOCALES[String(b.lang || 'en')];
+  if (!text || text.length > 600 || !locale) return res.status(400).json({ error: 'Invalid voice request.' });
+  const wanted = String(b.voice || cleanEnv(process.env.GOOGLE_TTS_VOICE) || 'Aoede');
+  const voice = TTS_VOICES.has(wanted) ? wanted : 'Aoede';
+  const rate = Math.min(1.5, Math.max(0.5, Number(b.rate) || 1));
+  try {
+    const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
+      body: JSON.stringify({
+        input: { text },
+        voice: { languageCode: locale, name: locale + '-Chirp3-HD-' + voice },
+        audioConfig: { audioEncoding: 'MP3', speakingRate: rate }
+      })
+    });
+    if (!r.ok) {
+      console.error('TTS failed', r.status, (await r.text().catch(() => '')).slice(0, 300));
+      return res.status(502).json({ error: 'The voice service could not read this part.' });
+    }
+    const d = await r.json();
+    if (!d || !d.audioContent) return res.status(502).json({ error: 'The voice service returned no audio.' });
+    const buf = Buffer.from(d.audioContent, 'base64');
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    return res.end(buf);
+  } catch (e) {
+    console.error('TTS error', e && e.message);
+    return res.status(502).json({ error: 'The voice service is unreachable right now.' });
+  }
+}
+
 export default async function handler(req, res) {
   try {
     if (req.query && req.query.connectors) return await CONNECTORS.handle(req, res);
+    if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'tts') return await handleTts(req, res);
     if (req.method === 'GET' && req.query && req.query.share) return await handleShare(req, res);
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'share') return await handleShare(req, res);
     return await handleChat(req, res);
