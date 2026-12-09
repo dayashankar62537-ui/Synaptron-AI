@@ -1266,6 +1266,19 @@
   .cc-pl-tabs{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--surface-2);margin-bottom:22px;}
   .cc-pl-tabs button{border:0;background:none;color:var(--text);padding:6px 14px;border-radius:8px;font:500 14px 'Inter',sans-serif;cursor:pointer;}
   .cc-pl-tabs button.on{background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.12);}
+  .cc-im-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:14px;padding-bottom:110px;}
+  .cc-im-tile{position:relative;aspect-ratio:4/5;border-radius:16px;overflow:hidden;cursor:pointer;border:0;padding:0;color:#fff;text-align:left;background:var(--surface-2);}
+  .cc-im-tile .art{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:58px;}
+  .cc-im-tile .cap{position:absolute;left:0;right:0;bottom:0;padding:34px 12px 11px;font:600 14px 'Inter',sans-serif;background:linear-gradient(transparent,rgba(0,0,0,.62));}
+  .cc-im-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  .cc-im-tile .x{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:13px;cursor:pointer;opacity:0;transition:opacity .15s;}
+  .cc-im-tile:hover .x,.cc-im-tile:focus-within .x{opacity:1;}
+  .cc-im-tile:hover{filter:brightness(1.04);}
+  .cc-im-empty{padding:60px 10px;text-align:center;color:var(--muted-2,#888);font-size:15px;line-height:1.6;}
+  .cc-im-bar{position:sticky;bottom:14px;max-width:640px;margin:-86px auto 0;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 20px;border-radius:999px;background:var(--bg);border:1px solid var(--border);box-shadow:0 8px 30px rgba(0,0,0,.16);}
+  .cc-im-bar input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:400 15px 'Inter',sans-serif;padding:8px 0;}
+  .cc-im-bar button{flex:none;width:40px;height:40px;border-radius:50%;border:0;cursor:pointer;background:var(--text);color:var(--bg);display:flex;align-items:center;justify-content:center;}
+  .cc-im-bar button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
   .cc-pl-sec{display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;font:600 16px 'Inter',sans-serif;color:var(--text);}
   .cc-pl-row{display:flex;align-items:center;gap:14px;padding:12px 8px;border-radius:12px;color:var(--text);}
   .cc-pl-row:hover{background:var(--surface-2);}
@@ -2112,6 +2125,10 @@
       <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
       Projects
     </button>
+    <button class="cc-link" id="ccImagesLink" type="button">
+      <svg viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="2"/><path d="M3 7v12a2 2 0 002 2h12"/><circle cx="12.5" cy="8" r="1.4"/><path d="M8 14l3-3 4 4 2-2 4 3"/></svg>
+      Images
+    </button>
     <button class="cc-link" id="ccPluginsLink" type="button">
       <svg viewBox="0 0 24 24"><path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 01-10 0zM12 17v4"/></svg>
       Plugins
@@ -2225,6 +2242,15 @@
           <button type="button" class="on" data-t="all">All</button><button type="button" data-t="connector">Connectors</button><button type="button" data-t="skill">Skills</button>
         </div>
         <div id="ccPlList"></div>
+      </div>
+    </section>
+
+    <section class="cc-projects" id="ccImages" hidden aria-label="Images">
+      <div class="cc-pj-wrap" style="max-width:1020px">
+        <div class="cc-pj-head"><h2>Images</h2></div>
+        <div class="cc-pl-tabs" id="ccImTabs"><button type="button" class="on" data-t="trending">Trending</button><button type="button" data-t="mine">My images</button></div>
+        <div id="ccImBody"></div>
+        <div class="cc-im-bar"><input id="ccImInput" type="text" maxlength="500" placeholder="Describe a new image" autocomplete="off" aria-label="Describe a new image"><button id="ccImSend" type="button" aria-label="Generate image"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
       </div>
     </section>
 
@@ -4055,6 +4081,7 @@
       m.sizeApplied = data.sizeApplied === true;
       renderImgCard(msgEl, m);
       ccLog({ r:'a', t: '[Generated image] ' + prompt });
+      try{ if(window.aviqoGalleryAdd) window.aviqoGalleryAdd({ prompt: prompt, dataUrl: data.image, aspect: aspect, w: data.width, h: data.height }); }catch(e){}
       if (m.design){
         const bubble = msgEl.querySelector('.bubble');
         const note = document.createElement('div');
@@ -6381,6 +6408,110 @@
   document.getElementById('ccPlSearch').addEventListener('input',render);
   document.getElementById('ccSide').addEventListener('click',function(e){ if(!e.target.closest('#ccPluginsLink') && !panel.hidden && e.target.closest('.cc-link,.cc-recents')) close(); });
   document.getElementById('ccProjectsLink').addEventListener('click',function(){ close(); });
+})();
+</script>
+<script>
+(function(){
+  var panel=document.getElementById('ccImages'), link=document.getElementById('ccImagesLink');
+  var bodyEl=document.getElementById('ccImBody'), tabsEl=document.getElementById('ccImTabs');
+  var input=document.getElementById('ccImInput'), tab='trending', DB=null;
+  var TREND=[
+    ['Stickers','🐱','#f6c744,#ff8a5c','A sheet of cute die-cut stickers: a black cat, a potted plant and a smiling bearded man, bold outlines, flat colours, white border'],
+    ['Independence Day','🇮🇳','#ff9933,#138808','Elegant Indian Independence Day poster with the tricolour flag, river ghats at sunrise, warm golden light, space for a greeting'],
+    ['Photosynthesis diagram','🌱','#3fae6a,#0f6b46','Clean educational diagram of photosynthesis: sunlight, water, CO2, oxygen and glucose, labelled arrows, white background'],
+    ['Map of ancient Rome','🗺️','#c9a66b,#7a5a2e','Vintage hand-drawn parchment map of ancient Rome with the seven hills, the Forum and the Colosseum, labelled'],
+    ['Cozy reading nook','📚','#f2a65a,#5b3a6b','Cozy reading nook in a bedroom at sunset, string lights, warm blanket, shelves full of books, photorealistic'],
+    ['Plant cell diagram','🔬','#7bc67e,#2f6f73','Detailed labelled illustration of a plant cell: chloroplasts, nucleus, vacuole and cell wall, vintage science poster style'],
+    ['Skateboard stickers','🛹','#2fa8a0,#1b3a4b','Skateboard stickers based on hobbies: coffee, headphones, palm tree sunset, hand-drawn style, vivid colours'],
+    ['Vintage punk poster','🎸','#555,#111','Vintage punk band gig poster, torn paper collage, bold black and white typography, photocopy texture'],
+    ['Create a caricature','🎨','#ff7eb3,#7a5cff','Friendly caricature of a student with a big smile surrounded by books and a laptop, vibrant digital illustration'],
+    ['Festive portrait','🪔','#f7b733,#c0392b','Warm portrait of a young man in a festive kurta on a balcony at dusk with diya lights, shallow depth of field'],
+    ['Logo concept','⬡','#3b3b3b,#0d0d0d','Minimal modern logo for an AI startup called Aviqo, geometric cube mark, black and white, vector style'],
+    ['Astronaut in orbit','🚀','#2b5cff,#0b1033','Astronaut floating above Earth at golden hour, cinematic lighting, ultra detailed'],
+    ['Watercolor landscape','🏔️','#8ec5fc,#e0c3fc','Soft watercolour landscape of misty mountains and a calm lake at dawn'],
+    ['Product shot','🧴','#f8c8dc,#c9a0dc','Studio product photo of a minimal skincare bottle on a pastel podium, soft shadows'],
+    ['Indian thali','🍛','#f39c12,#b9770e','Overhead photo of a colourful Indian thali with dal, sabzi, roti and rice, natural light']
+  ];
+  function uemail(){ try{ var u=JSON.parse(localStorage.getItem('aviqo_user')||'null'); return (u&&u.email)||''; }catch(e){ return ''; } }
+  function esc(t){ return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  // ---- My images are kept in this browser (IndexedDB), newest first ----
+  function db(){ return new Promise(function(res,rej){
+    if(DB) return res(DB);
+    if(!window.indexedDB) return rej(new Error('no indexedDB'));
+    var r=indexedDB.open('aviqo_gallery',1);
+    r.onupgradeneeded=function(){ r.result.createObjectStore('imgs',{keyPath:'id'}); };
+    r.onsuccess=function(){ DB=r.result; res(DB); };
+    r.onerror=function(){ rej(r.error); };
+  }); }
+  function run(mode,fn){ return db().then(function(d){ return new Promise(function(res,rej){
+    var t=d.transaction('imgs',mode), req=fn(t.objectStore('imgs'));
+    t.oncomplete=function(){ res(req&&req.result); }; t.onerror=function(){ rej(t.error); }; t.onabort=function(){ rej(t.error); };
+  }); }); }
+  function listMine(){ var me=uemail(); return run('readonly',function(s){ return s.getAll(); }).then(function(a){
+    return (a||[]).filter(function(x){return x.email===me;}).sort(function(a,b){return b.ts-a.ts;}); }); }
+  window.aviqoGalleryAdd=function(o){
+    var item={ id:Date.now()+'-'+Math.random().toString(36).slice(2,8), email:uemail(), prompt:o.prompt, dataUrl:o.dataUrl, aspect:o.aspect, w:o.w, h:o.h, ts:Date.now() };
+    return run('readwrite',function(s){ return s.put(item); }).then(listMine).then(function(a){
+      var extra=a.slice(150); if(!extra.length) return;
+      return run('readwrite',function(s){ extra.forEach(function(x){ s.delete(x.id); }); });
+    }).then(function(){ if(!panel.hidden && tab==='mine') render(); }).catch(function(){});
+  };
+  function openLb(item){
+    var lb=document.getElementById('imgLb'); if(!lb) return;
+    var im=document.getElementById('imgLbImg'); im.src=item.dataUrl; im.alt=item.prompt.slice(0,120);
+    var dl=document.getElementById('imgLbDl'); dl.href=item.dataUrl; dl.download='aviqo-image-'+item.ts+'.png';
+    lb.hidden=false;
+  }
+  function render(){
+    tabsEl.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.t===tab); });
+    if(tab==='trending'){
+      bodyEl.innerHTML='<div class="cc-im-grid">'+TREND.map(function(t,i){
+        var c=t[2].split(',');
+        return '<button class="cc-im-tile" type="button" data-i="'+i+'" style="background:linear-gradient(145deg,'+c[0]+','+c[1]+')"><span class="art">'+t[1]+'</span><span class="cap">'+esc(t[0])+'</span></button>';
+      }).join('')+'</div>';
+      return;
+    }
+    bodyEl.innerHTML='<div class="cc-im-empty">Loading…</div>';
+    listMine().then(function(a){
+      if(!a.length){ bodyEl.innerHTML='<div class="cc-im-empty">No images yet.<br>Describe one below, or pick an idea from Trending. Every image you generate shows up here.</div>'; return; }
+      bodyEl.innerHTML='<div class="cc-im-grid">'+a.map(function(x,i){
+        return '<div class="cc-im-tile" data-m="'+i+'" tabindex="0" role="button" aria-label="'+esc(x.prompt.slice(0,80))+'"><img alt="" loading="lazy" src="'+x.dataUrl+'"><span class="cap">'+esc(x.prompt.slice(0,60))+'</span><button class="x" type="button" data-del="'+esc(x.id)+'" title="Remove" aria-label="Remove">✕</button></div>';
+      }).join('')+'</div>';
+      bodyEl._items=a;
+    }).catch(function(){ bodyEl.innerHTML='<div class="cc-im-empty">Your browser blocked saved images here, so “My images” is unavailable.</div>'; });
+  }
+  function hideOthers(){
+    ['ccProjects','ccPlugins'].forEach(function(id){ var el=document.getElementById(id); if(el) el.hidden=true; });
+    ['ccProjectsLink','ccPluginsLink'].forEach(function(id){ var el=document.getElementById(id); if(el) el.classList.remove('active'); });
+  }
+  function open(){ hideOthers(); panel.hidden=false; link.classList.add('active'); render(); }
+  function close(){ panel.hidden=true; link.classList.remove('active'); }
+  link.addEventListener('click',function(){ panel.hidden?open():close(); });
+  document.getElementById('ccSide').addEventListener('click',function(e){
+    if(!panel.hidden && !e.target.closest('#ccImagesLink') && e.target.closest('.cc-link,.cc-recents')) close();
+  });
+  tabsEl.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; tab=b.dataset.t; render(); });
+  bodyEl.addEventListener('click',function(e){
+    var del=e.target.closest('[data-del]');
+    if(del){ e.stopPropagation(); run('readwrite',function(s){ return s.delete(del.dataset.del); }).then(render); return; }
+    var t=e.target.closest('.cc-im-tile'); if(!t) return;
+    if(t.dataset.i!==undefined){ input.value=TREND[+t.dataset.i][3]; input.focus(); input.setSelectionRange(input.value.length,input.value.length); return; }
+    if(t.dataset.m!==undefined && bodyEl._items) openLb(bodyEl._items[+t.dataset.m]);
+  });
+  // Generate through the normal chat pipeline, so credits, limits, errors and the image card all behave exactly as in chat.
+  function generate(){
+    var q=input.value.trim(); if(!q) return;
+    if(!/^(generate|create|draw|make|paint|design|imagine)\b/i.test(q)) q='Generate an image of '+q;
+    var chat=document.getElementById('chatInput'), send=document.getElementById('chatSend');
+    if(!chat||!send) return;
+    close(); input.value='';
+    chat.value=q; chat.dispatchEvent(new Event('input',{bubbles:true}));
+    send.click();
+  }
+  document.getElementById('ccImSend').addEventListener('click',generate);
+  input.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); generate(); } });
+  // Opening Projects or Plugins from elsewhere (e.g. the + menu) hides this panel too
+  ['ccProjectsLink','ccPluginsLink'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('click',close); });
 })();
 </script>
 </body>
