@@ -3378,7 +3378,7 @@ const CONNECTORS = (() => {
 })();
 
 // ---------------------------------------------------------------------
-// Natural read-aloud voice (Google Cloud Text-to-Speech, Chirp 3 HD voices).
+// Natural read-aloud voice (Google Cloud Text-to-Speech; WaveNet by default, Chirp 3 HD optional).
 // POST { action:'tts', text, lang, voice?, rate? } -> audio/mpeg
 // Needs GOOGLE_TTS_API_KEY (server-side only). Without it this answers 503 and the
 // page falls back to the browser's own voices, so nothing breaks.
@@ -3389,6 +3389,24 @@ const TTS_LOCALES = {
   es: 'es-ES', fr: 'fr-FR', de: 'de-DE', pt: 'pt-BR', it: 'it-IT'
 };
 const TTS_VOICES = new Set(['Aoede', 'Kore', 'Leda', 'Zephyr', 'Sulafat', 'Charon', 'Puck', 'Fenrir', 'Orus', 'Algieba']);
+const TTS_MALE = new Set(['Charon', 'Puck', 'Fenrir', 'Orus', 'Algieba']);
+// GOOGLE_TTS_TIER: 'wavenet' (default, cheap: 4M free chars/month, about $4 per 1M after) or 'chirp' (most natural, about $30 per 1M).
+// In 'wavenet' mode the best WaveNet voice (else Standard) that exists for the language is looked up from Google's own voice list,
+// so no voice names are hard-coded for each language.
+const ttsVoiceCache = new Map();
+async function pickTtsVoice(key, locale, gender) {
+  const ck = locale + '|' + gender;
+  if (ttsVoiceCache.has(ck)) return ttsVoiceCache.get(ck);
+  const r = await fetch('https://texttospeech.googleapis.com/v1/voices?languageCode=' + encodeURIComponent(locale), { headers: { 'X-Goog-Api-Key': key } });
+  if (!r.ok) throw new Error('voices ' + r.status);
+  const d = await r.json();
+  const list = (d.voices || []).filter((v) => /-(Wavenet|Standard)-/i.test(v.name));
+  const rank = (v) => (/-Wavenet-/i.test(v.name) ? 0 : 1) * 10 + (v.ssmlGender === gender ? 0 : 5);
+  list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const name = list.length ? list[0].name : null;
+  if (name) ttsVoiceCache.set(ck, name);
+  return name;
+}
 
 async function handleTts(req, res) {
   const key = cleanEnv(process.env.GOOGLE_TTS_API_KEY);
@@ -3403,12 +3421,16 @@ async function handleTts(req, res) {
   const voice = TTS_VOICES.has(wanted) ? wanted : 'Aoede';
   const rate = Math.min(1.5, Math.max(0.5, Number(b.rate) || 1));
   try {
+    let voiceName;
+    if (cleanEnv(process.env.GOOGLE_TTS_TIER).toLowerCase() === 'chirp') voiceName = locale + '-Chirp3-HD-' + voice;
+    else voiceName = await pickTtsVoice(key, locale, TTS_MALE.has(voice) ? 'MALE' : 'FEMALE');
+    if (!voiceName) return res.status(502).json({ error: 'No voice for this language.' });
     const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
       body: JSON.stringify({
         input: { text },
-        voice: { languageCode: locale, name: locale + '-Chirp3-HD-' + voice },
+        voice: { languageCode: locale, name: voiceName },
         audioConfig: { audioEncoding: 'MP3', speakingRate: rate }
       })
     });
