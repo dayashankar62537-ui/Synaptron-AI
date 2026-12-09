@@ -6051,6 +6051,13 @@
   }
   function ccPickVoice(lang, tag, voices){
     var vs = voices || ((window.speechSynthesis && window.speechSynthesis.getVoices()) || []);
+    var saved = ccPref('aviqo_tts_voice');                                   // voice the user chose in the picker
+    if(saved){
+      for(var i = 0; i < vs.length; i++){
+        var sv = vs[i];
+        if(sv.voiceURI === saved && String(sv.lang || '').toLowerCase().replace('_','-').indexOf(lang) === 0) return sv;
+      }
+    }
     var best = null, bestScore = 0;
     vs.forEach(function(v){
       var sc = ccVoiceScore(v, lang, tag);
@@ -6072,25 +6079,65 @@
     setTimeout(fin, 1200);
   }
   if(window.speechSynthesis){ try{ window.speechSynthesis.getVoices(); }catch(e){} }   // start loading voices early
+  function ccPref(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
+  function ccSetPref(k, v){ try{ if(v) localStorage.setItem(k, v); else localStorage.removeItem(k); }catch(e){} }
   var ccSpeakQueue = [];
   var ccSpeakBtn = null;
+  var ccAudio = null;            // the natural server voice that is playing right now
+  var ccServerTts = true;        // turned off for the rest of the page if the server has no voice set up
   function ccStopSpeaking(){
     ccSpeakQueue = [];
+    if(ccAudio){ try{ ccAudio.pause(); }catch(e){} ccAudio = null; }
     try{ window.speechSynthesis.cancel(); }catch(e){}
     if(ccSpeakBtn){ ccSpeakBtn.classList.remove('on'); ccSpeakBtn = null; }
   }
-  function ccSpeakNext(){
-    var part = ccSpeakQueue.shift();
-    if(!part){ ccStopSpeaking(); return; }
+  // natural voice from the server; returns a promise of an audio URL, or null when it should not be used
+  function ccTtsFetch(part){
+    if(!ccServerTts || ccPref('aviqo_tts_voice')) return null;                // a voice picked by the user means "use my device voice"
+    if(part.p) return part.p;
+    part.p = fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'tts', text: part.text, lang: part.base, voice: ccPref('aviqo_tts_server_voice') || undefined, rate: parseFloat(ccPref('aviqo_tts_rate')) || 1 })
+    }).then(function(r){
+      if(r.status === 503) ccServerTts = false;                                // not set up on the server: stop trying
+      if(!r.ok) throw new Error('tts ' + r.status);
+      return r.blob();
+    }).then(function(b){ return URL.createObjectURL(b); });
+    part.p.catch(function(){});
+    return part.p;
+  }
+  function ccBrowserSpeak(part){
     var u = new SpeechSynthesisUtterance(part.text);
     u.lang = part.lang;
     if(part.voice) u.voice = part.voice;
-    u.rate = part.base === 'en' ? 0.95 : 0.92;                              // slightly slower than default so every word is clear
-    u.pitch = 1;
+    var userRate = parseFloat(ccPref('aviqo_tts_rate'));
+    var userPitch = parseFloat(ccPref('aviqo_tts_pitch'));
+    u.rate = userRate > 0 ? userRate : (part.base === 'en' ? 0.95 : 0.92);  // slightly slower than default so every word is clear
+    u.pitch = userPitch > 0 ? userPitch : 1;
     u.volume = 1;
     u.onend = ccSpeakNext;
     u.onerror = function(){ ccStopSpeaking(); };
     window.speechSynthesis.speak(u);
+  }
+  function ccSpeakNext(){
+    var q = ccSpeakQueue;
+    var part = q.shift();
+    if(!part){ ccStopSpeaking(); return; }
+    var pr = ccTtsFetch(part);
+    if(q[0]) ccTtsFetch(q[0]);                                                // load the next sentence while this one plays
+    if(!pr){ ccBrowserSpeak(part); return; }
+    pr.then(function(url){
+      if(ccSpeakQueue !== q) { URL.revokeObjectURL(url); return; }            // stopped while loading
+      var a = new Audio(url);
+      ccAudio = a;
+      a.onended = function(){ URL.revokeObjectURL(url); if(ccAudio === a) ccAudio = null; if(ccSpeakQueue === q) ccSpeakNext(); };
+      a.onerror = function(){ if(ccAudio === a) ccAudio = null; if(ccSpeakQueue === q) ccBrowserSpeak(part); };
+      var pl = a.play();
+      if(pl && pl.catch) pl.catch(function(){ if(ccAudio === a) ccAudio = null; if(ccSpeakQueue === q) ccBrowserSpeak(part); });
+    }, function(){
+      if(ccSpeakQueue === q) ccBrowserSpeak(part);                             // server voice failed: use the device voice
+    });
   }
   function ccSpeak(btn, text){
     var clean = ccSpeakable(text);
@@ -6114,10 +6161,82 @@
         if(!e.voice && e.base !== 'en') missing[e.base] = true;
       });
       var names = Object.keys(missing).map(function(k){ return CC_LANG[k].name; });
-      if(names.length) ccToast('No ' + names.join(' / ') + ' voice found on this device. Install one in your system speech settings for correct pronunciation.');
+      if(names.length && (!ccServerTts || ccPref('aviqo_tts_voice'))) ccToast('No ' + names.join(' / ') + ' voice found on this device. Install one in your system speech settings for correct pronunciation.');
       ccSpeakNext();
     });
   }
+
+
+  // ---- voice picker: long-press (or right-click) the Read aloud button to choose a voice, speed and pitch ----
+  (function(){
+    if(!window.speechSynthesis) return;
+    var pop = null, pressTimer = null;
+    function closePicker(){ if(pop){ pop.remove(); pop = null; } document.removeEventListener('pointerdown', outside, true); }
+    function outside(e){ if(pop && !pop.contains(e.target)) closePicker(); }
+    function openPicker(btn){
+      closePicker();
+      var voices = (speechSynthesis.getVoices() || []).slice().sort(function(a, b){
+        return String(a.lang).localeCompare(String(b.lang)) || String(a.name).localeCompare(String(b.name));
+      });
+      pop = document.createElement('div');
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', 'Voice settings');
+      pop.style.cssText = 'position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,92vw);max-height:80vh;overflow:auto;' +
+        'padding:16px;border-radius:14px;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);box-shadow:0 12px 40px rgba(0,0,0,.25);font:14px Inter,sans-serif;';
+      var h = document.createElement('div'); h.textContent = 'Read-aloud voice'; h.style.cssText = 'font-weight:600;margin-bottom:10px;';
+      var sel = document.createElement('select'); sel.style.cssText = 'width:100%;height:36px;margin-bottom:12px;';
+      var auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Auto: natural voice (device voice if offline)'; sel.appendChild(auto);
+      var saved = ccPref('aviqo_tts_voice');
+      voices.forEach(function(v){
+        var o = document.createElement('option'); o.value = v.voiceURI; o.textContent = v.name + ' (' + v.lang + ')';
+        if(v.voiceURI === saved) o.selected = true; sel.appendChild(o);
+      });
+      var nv = document.createElement('select'); nv.style.cssText = 'width:100%;height:36px;margin-bottom:12px;';
+      [['', 'Natural voice: Aoede (female)'], ['Kore', 'Natural voice: Kore (female)'], ['Sulafat', 'Natural voice: Sulafat (female)'],
+       ['Charon', 'Natural voice: Charon (male)'], ['Puck', 'Natural voice: Puck (male)'], ['Orus', 'Natural voice: Orus (male)']].forEach(function(x){
+        var o = document.createElement('option'); o.value = x[0]; o.textContent = x[1];
+        if(x[0] === ccPref('aviqo_tts_server_voice')) o.selected = true; nv.appendChild(o);
+      });
+      nv.addEventListener('change', function(){ ccSetPref('aviqo_tts_server_voice', nv.value); });
+      function slider(label, key, min, max, def){
+        var wrap = document.createElement('label'); wrap.style.cssText = 'display:block;margin-bottom:10px;';
+        var val = parseFloat(ccPref(key)) || def;
+        var t = document.createElement('span'); t.textContent = label + ': ' + val.toFixed(2);
+        var r = document.createElement('input'); r.type = 'range'; r.min = min; r.max = max; r.step = 0.05; r.value = val; r.style.cssText = 'width:100%;display:block;';
+        r.addEventListener('input', function(){ t.textContent = label + ': ' + parseFloat(r.value).toFixed(2); ccSetPref(key, String(r.value)); });
+        wrap.appendChild(t); wrap.appendChild(r); return wrap;
+      }
+      var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:6px;';
+      function mk(txt){ var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'flex:1;height:36px;border-radius:10px;border:1px solid var(--border,#ddd);background:var(--surface-2,#f4f4f4);color:inherit;cursor:pointer;'; return b; }
+      var test = mk('Test voice'), done = mk('Done');
+      sel.addEventListener('change', function(){ ccSetPref('aviqo_tts_voice', sel.value); });
+      test.addEventListener('click', function(){
+        ccStopSpeaking();
+        var cur = ccSpeakBtn; ccSpeak(btn, 'Hello, I am Aviqo AI. नमस्ते, मैं Aviqo AI हूँ।');
+      });
+      done.addEventListener('click', closePicker);
+      row.appendChild(test); row.appendChild(done);
+      pop.appendChild(h); pop.appendChild(nv); pop.appendChild(sel);
+      pop.appendChild(slider('Speed', 'aviqo_tts_rate', 0.5, 1.5, 0.95));
+      pop.appendChild(slider('Pitch', 'aviqo_tts_pitch', 0.5, 1.5, 1));
+      pop.appendChild(row);
+      document.body.appendChild(pop);
+      setTimeout(function(){ document.addEventListener('pointerdown', outside, true); }, 0);
+    }
+    document.addEventListener('contextmenu', function(e){
+      var b = e.target.closest && e.target.closest('.cc-act[data-a="speak"]');
+      if(b){ e.preventDefault(); openPicker(b); }
+    });
+    document.addEventListener('pointerdown', function(e){
+      var b = e.target.closest && e.target.closest('.cc-act[data-a="speak"]');
+      if(!b) return;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function(){ b.dataset.lp = '1'; openPicker(b); }, 600);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function(ev){
+      document.addEventListener(ev, function(){ clearTimeout(pressTimer); });
+    });
+  })();
 
   // ---- like / dislike: save to the server, and show a short confirmation ----
   function ccSendFeedback(rating, text){
@@ -6276,7 +6395,8 @@
       }
     } else if(a === 'speak'){
       if(!('speechSynthesis' in window)) return;
-      if(window.speechSynthesis.speaking || ccSpeakQueue.length){ ccStopSpeaking(); return; }
+      if(btn.dataset.lp === '1'){ btn.dataset.lp = ''; return; }              // long-press opened the voice picker instead
+      if(window.speechSynthesis.speaking || ccSpeakQueue.length || ccAudio){ ccStopSpeaking(); return; }
       ccSpeak(btn, text);
     } else if(a === 'share'){
       if(!text) return;
