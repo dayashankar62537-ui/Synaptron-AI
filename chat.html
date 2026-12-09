@@ -1536,14 +1536,14 @@
   @media (max-width:520px){ .live-btn{min-width:96px;} .live-note{font-size:11px;} }
 
   /* ---------- action bar under each assistant answer ---------- */
-  .cc .cc-actions{display:flex; align-items:center; gap:14px; margin-top:12px; flex-wrap:wrap;}
+  .cc .cc-actions{display:flex; align-items:center; gap:0; margin-top:8px; flex-wrap:wrap;}
   .cc .cc-act{
-    width:32px; height:32px; border:0; border-radius:8px; background:none; color:var(--muted);
+    width:28px; height:28px; border:0; border-radius:8px; background:none; color:var(--muted);
     cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0;
   }
   .cc .cc-act:hover{background:var(--surface-2); color:var(--text);}
   .cc .cc-act:focus-visible{outline:2px solid var(--border-hi); outline-offset:1px;}
-  .cc .cc-act svg{width:17px; height:17px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+  .cc .cc-act svg{width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
   .cc .cc-act.on{color:var(--text); background:var(--surface-2);}
   .cc .cc-act.done{color:#1f8a4c;}
   .cc .cc-act[data-a="redo"]{display:none;}
@@ -1895,11 +1895,20 @@
 </style>
 <style id="aviqo-claude-polish">
 /* Claude-like polish (chat page only) */
-.cc .msg:not(.user) .bubble{line-height:1.7;font-size:16px}
-.cc .msg.user > .bubble{font-size:15px;line-height:1.55;padding:10px 16px;border-radius:18px}
+.cc .msg:not(.user) .bubble{line-height:1.65;font-size:14.5px}
+.cc .msg.user > .bubble{font-size:13.5px;line-height:1.5;padding:9px 15px;border-radius:18px}
+.cc .bubble .md-h1{font-size:20px}.cc .bubble .md-h2{font-size:17px}.cc .bubble .md-h3{font-size:15.5px}
+.cc .md-table,.cc .bubble code.inline{font-size:13px}
 .cc .bubble pre,.cc .code-block{border-radius:12px}
 .cc .cc-composer textarea{font-size:16px;line-height:1.5}
-@media (max-width:640px){.cc .msg:not(.user) .bubble{font-size:15.5px}}
+@media (max-width:640px){.cc .msg:not(.user) .bubble{font-size:14px}.cc .msg.user > .bubble{font-size:13.5px}}
+.msg.user > .user-acts{gap:2px !important;margin-top:2px !important}
+.ua-btn{width:24px;height:24px;border-radius:6px}
+.ua-btn svg{width:13px;height:13px}
+@media (hover:hover){
+  .msg.user > .user-acts{opacity:0;transition:opacity .15s}
+  .msg.user:hover > .user-acts,.msg.user:focus-within > .user-acts{opacity:1}
+}
 </style>
 <style id="aviqo-automode">
 /* Mode picker hidden: Aviqo picks the mode from each question. The bar only appears for Study restart and Creative tools. */
