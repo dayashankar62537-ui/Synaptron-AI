@@ -2085,6 +2085,20 @@
     .cc .site-bar .site-tools{margin-left:0; justify-content:flex-start; width:100%;}
   }
 </style>
+
+<style id="aviqo-limitbar">
+.lim-bar{display:none; max-width:768px; margin:0 auto 10px; padding:12px 16px; border-radius:14px; align-items:center; gap:12px; font-size:14px; line-height:1.4; border:1px solid #e5e5e0; background:#faf9f5; color:#1f1e1d;}
+.lim-bar.show{display:flex;}
+.lim-bar.warn{background:#fff8ec; border-color:#f0d9a8;}
+.lim-bar.hit{background:#fdf1ef; border-color:#f1c4bd;}
+.lim-bar .lim-txt{flex:1; min-width:0;}
+.lim-bar .lim-txt b{font-weight:600;}
+.lim-bar .lim-btn{flex:none; border:0; cursor:pointer; padding:8px 14px; border-radius:10px; background:#111; color:#fff; font:inherit; font-weight:600; font-size:13px;}
+.lim-bar .lim-x{flex:none; border:0; background:transparent; cursor:pointer; font-size:18px; line-height:1; color:#6b6a68; padding:2px 6px;}
+.lim-bar.shake{animation:limShake .4s;}
+@keyframes limShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (max-width:640px){.cc .lim-bar{margin:0 12px 10px; flex-wrap:wrap;} .lim-bar .lim-btn{width:100%;}}
+</style>
 </head>
 <body class="cc">
 <div id="imgLb" class="img-lb" hidden role="dialog" aria-modal="true" aria-label="Image preview">
@@ -2308,6 +2322,8 @@
         <div id="teacherHost"></div>
       </div>
 
+      <!-- usage limit bar (Claude-style) -->
+      <div class="lim-bar" id="limBar" role="status" aria-live="polite"><div class="lim-txt" id="limTxt"></div><button type="button" class="lim-btn" id="limBtn">Upgrade</button><button type="button" class="lim-x" id="limX" aria-label="Dismiss" hidden>&times;</button></div>
       <!-- composer -->
       <div class="cc-composer">
         <div class="attach-preview" id="attachPreview" style="display:none;">
@@ -3816,9 +3832,38 @@
     creditsLeft = n;
     creditsResetAt = n <= 0 && resetIn > 0 ? Date.now() + resetIn : 0;
     updateAcctMenu();
-    if(!CC_PLAN_EL) return;
-    CC_PLAN_EL.textContent = creditLabel(n);
+    if(CC_PLAN_EL) CC_PLAN_EL.textContent = creditLabel(n);
+    updateLimitBar();
   }
+  // ---- Usage limit bar: warns when running low, locks sending at 0 and counts down to the reset ----
+  var limWarnDismissed = false;
+  function isPaidSession(){ return window.aviqoPaid === true || (window.aviqoPlan && window.aviqoPlan !== 'free'); }
+  function updateLimitBar(){
+    var bar = document.getElementById('limBar'), txt = document.getElementById('limTxt'), x = document.getElementById('limX');
+    if(!bar || !txt) return;
+    var n = creditsLeft, send = document.getElementById('chatSend'), inp = document.getElementById('chatInput');
+    var hit = n !== null && n <= 0 && !isPaidSession();
+    var low = n !== null && n > 0 && n <= 2 && !isPaidSession();
+    if(send) send.disabled = hit;
+    if(inp && !inp.dataset.limPh) inp.dataset.limPh = inp.placeholder || '';
+    if(inp) inp.placeholder = hit ? 'Limit reached. Upgrade or wait for the reset.' : inp.dataset.limPh;
+    bar.classList.remove('warn','hit','show');
+    if(hit){
+      var left = creditsResetAt ? creditsResetAt - Date.now() : 0;
+      txt.innerHTML = "<b>You've reached your free limit.</b> " + (left > 0 ? 'Your credits reset in <b>' + waitText(left) + '</b>.' : 'Your credits will be back shortly.');
+      bar.classList.add('hit','show'); if(x) x.hidden = true;
+    } else if(low && !limWarnDismissed){
+      var msgs = Math.floor(n * 2);
+      txt.innerHTML = '<b>' + msgs + (msgs === 1 ? ' message' : ' messages') + ' left</b> on the free plan. Upgrade to keep chatting without waiting.';
+      bar.classList.add('warn','show'); if(x) x.hidden = false;
+    }
+  }
+  (function(){
+    var b = document.getElementById('limBtn'), x = document.getElementById('limX');
+    if(b) b.addEventListener('click', function(){ window.openUpgrade && window.openUpgrade(); });
+    if(x) x.addEventListener('click', function(){ limWarnDismissed = true; updateLimitBar(); });
+    setInterval(function(){ if(creditsLeft !== null && creditsLeft <= 0) updateLimitBar(); }, 1000);
+  })();
   // keeps the countdown fresh and fetches the new balance the moment the wait is over
   let creditSyncTick = 0;
   setInterval(function(){
@@ -3836,13 +3881,20 @@
         body: JSON.stringify({ balanceOnly: true, user: { email: currentUserEmail() } })
       });
       const data = await res.json().catch(()=>null);
+      if(res.ok && data){ window.aviqoPaid = data.paid === true; }
       if(res.ok && data && typeof data.credits === 'number') showCredits(data.credits, data.resetIn);
     }catch(e){ /* keep the default label if the check fails */ }
   }
 
   function addUpgradeMsg(){
-    addAiMsg('You have used your free credits. Upgrade to keep chatting.');
-    setTimeout(function(){ window.openUpgrade && window.openUpgrade('You have used your free credits. Choose a plan to keep chatting.'); }, 400);
+    // No chat bubble: the limit bar above the composer explains it, and the plan popup opens like Claude's limit popup.
+    updateLimitBar();
+    var bar = document.getElementById('limBar');
+    if(bar){ bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake'); }
+    var left = creditsResetAt ? creditsResetAt - Date.now() : 0;
+    setTimeout(function(){
+      window.openUpgrade && window.openUpgrade("You've reached your free limit." + (left > 0 ? ' It resets in ' + waitText(left) + '. Or upgrade to keep chatting now.' : ' Upgrade to keep chatting now.'));
+    }, 250);
   }
 
   refreshCredits();
