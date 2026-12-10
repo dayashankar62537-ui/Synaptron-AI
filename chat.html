@@ -1563,6 +1563,14 @@
   .cc .cc-actions.is-last .cc-act[data-a="redo"]{display:inline-flex;}
   .cc .cc-act.on svg{fill:currentColor;}
   .cc .cc-act[data-a="up"].on, .cc .cc-act[data-a="down"].on{color:var(--text);}
+  /* Copy / like / dislike / read aloud / share show only while the pointer is over the answer.
+     Touch screens have no hover, so there they stay visible. The bar also stays while it has keyboard focus,
+     and while an answer is being read aloud, so it can be stopped. */
+  @media (hover:hover) and (pointer:fine){
+    .cc .cc-actions{opacity:0; visibility:hidden; transition:opacity .15s ease, visibility 0s linear .15s;}
+    .cc .msg:hover .cc-actions, .cc .cc-actions:hover, .cc .cc-actions:focus-within,
+    .cc .cc-actions:has(.cc-act[data-a="speak"].on){opacity:1; visibility:visible; transition:opacity .15s ease, visibility 0s;}
+  }
   .cc .cc-shared-note{font-size:13px; color:var(--muted); text-align:center; padding:8px 0 4px; border-bottom:1px solid var(--border);}
   .cc .cc-shared-note a{color:var(--text); text-decoration:underline;}
   .cc-share-pop{
@@ -3807,9 +3815,11 @@
     CC_PLAN_EL.textContent = creditLabel(n);
   }
   // keeps the countdown fresh and fetches the new balance the moment the wait is over
+  let creditSyncTick = 0;
   setInterval(function(){
     if(!creditsResetAt) return;
     if(Date.now() >= creditsResetAt){ creditsResetAt = 0; refreshCredits(); return; }
+    if(++creditSyncTick % 24 === 0) refreshCredits();                       // every ~2 minutes ask the server for the real time left
     if(CC_PLAN_EL) CC_PLAN_EL.textContent = creditLabel(creditsLeft);
     updateAcctMenu();
   }, 5000);
