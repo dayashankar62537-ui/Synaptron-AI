@@ -3278,8 +3278,8 @@
     ];
     if(mode === 'solver') return [
       {label:'Breaking down the problem', at:0},
-      {label:'Researching the web', at:2000},
-      {label:'Calculating and comparing options', at:9000},
+      {label:'Working through the steps', at:2000},
+      {label:'Checking the result', at:9000},
       {label:'Writing the solution', at:16000}
     ];
     return [{label:'Thinking', at:0}, {label:'Writing answer', at:2500}];
@@ -4250,7 +4250,7 @@
     if(has(/\b(latest|today|aaj|abhi|current(ly)?|news|breaking|price of|rate|weather|score|live|who is the (ceo|pm|president)|kab hai|release date|2026)\b/)) return 'web';
     if(has(/\b(average|mean|median|mode of|std|variance|dataset|csv|insights?|trend|percent(age)?|total of|sum of)\b/) && /\d[\d,. ]*[,;]\s*\d/.test(t)) return 'data';
     if(has(/\b(story|poem|kahani|kavita|caption|slogan|reel|script|lyrics|blog|essay|ad copy|tagline|post likh|likho|write a)\b/)) return 'creative';
-    if(has(/\b(plan|strategy|business|budget|kya karun|how (can|do) i (improve|grow|fix)|solve|problem|sales (kam|badh)|startup|roadmap|nikalo|calculate|find the (value|height|range|speed|force))\b/)) return 'solver';
+    if(has(/\b(business plan|action plan|marketing plan|strategy|budget|kya karun|how (can|do) i (improve|grow|fix)|solve|word problem|sales (kam|badh)|startup|roadmap|nikalo|calculate|find the (value|height|range|speed|force))\b/)) return 'solver';
     if(has(/\b(samjhao|explain|teach|lesson|chapter|class \d+|practice questions?|quiz|homework|theorem|concept|sikhao|padhao)\b/)) return 'study';
     if(currentMode === 'study') return 'study';
     return 'quick';
