@@ -3804,7 +3804,7 @@
     return mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm';
   }
   function creditLabel(n){
-    if(n <= 0) return creditsResetAt > Date.now() ? 'Free plan · 0 credits · resets in ' + shortWait(creditsResetAt - Date.now()) : 'Free plan · 0 credits left';
+    if(n <= 0) return 'Free plan · 0 credits left';                     // the reset time is kept on the server and never shown
     return 'Free plan · ' + n + (n === 1 ? ' credit' : ' credits') + ' left';
   }
   function showCredits(n, resetIn){
@@ -3836,9 +3836,8 @@
   }
 
   function addUpgradeMsg(){
-    var wait = creditsResetAt > Date.now() ? waitText(creditsResetAt - Date.now()) : '';
-    addAiMsg(wait ? 'You have used your free credits. They come back in ' + wait + ', or upgrade to keep chatting now.' : 'You have used your free credits. Upgrade to keep chatting.');
-    setTimeout(function(){ window.openUpgrade && window.openUpgrade(wait ? 'Your free credits come back in ' + wait + '. Choose a plan to keep chatting now.' : 'You have used your free credits. Choose a plan to keep chatting.'); }, 400);
+    addAiMsg('You have used your free credits. Upgrade to keep chatting.');
+    setTimeout(function(){ window.openUpgrade && window.openUpgrade('You have used your free credits. Choose a plan to keep chatting.'); }, 400);
   }
 
   refreshCredits();
