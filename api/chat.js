@@ -2407,13 +2407,6 @@ async function getCreditState(key) {
 
 async function getCredits(key) { return (await getCreditState(key)).credits; }
 
-function formatWait(ms) {
-  const mins = Math.max(1, Math.ceil(ms / 60000));
-  if (mins < 60) return mins + (mins === 1 ? ' minute' : ' minutes');
-  const h = Math.floor(mins / 60), m = mins % 60;
-  return h + (h === 1 ? ' hour' : ' hours') + (m ? ' ' + m + ' min' : '');
-}
-
 // Takes `cost` credits. Returns the new balance, or null if there are not enough.
 async function spendCredits(key, cost) {
   await getCreditState(key);
@@ -3014,7 +3007,7 @@ async function handleChat(req, res) {
     return res.status(402).json({
       error: creditsBal > 0
         ? 'This needs ' + cost + ' credits and you have ' + creditsBal + ' left. Try a normal chat, or upgrade to a paid plan.'
-        : 'You have used your free credits. They come back in ' + formatWait(creditsResetIn) + ', or upgrade to a paid plan to keep chatting now.',
+        : 'You have used your free credits. Upgrade to a paid plan to keep chatting.',
       credits: creditsBal,
       resetIn: creditsBal > 0 ? 0 : creditsResetIn,
       upgrade: true
