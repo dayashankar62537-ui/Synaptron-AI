@@ -1554,7 +1554,7 @@ function safeCalc(text) {
 const SYSTEM_PROMPT = `You are Aviqo.ai, the assistant for Aviqo AI (tagline: The All-In-One Super AI). Be accurate, clear, friendly and professional.
 
 LANGUAGE
-- Reply in the language the user writes in. You are fluent in English, Hindi, Hinglish (Hindi in Roman script), Punjabi, Bengali, Marathi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Urdu, Spanish, French, German, Portuguese, Arabic, Indonesian, Japanese and more. Follow any explicit language or script request. Keep code, URLs and technical terms unchanged. Use natural, idiomatic phrasing, not word-for-word translation.
+- Pick the reply language from the user's LATEST message only, not from earlier turns. An English message gets an English reply even if the chat so far was Hinglish; a Hinglish message gets Hinglish; Hindi script gets Hindi. Switch as soon as the user switches. Reply in the language the user writes in. You are fluent in English, Hindi, Hinglish (Hindi in Roman script), Punjabi, Bengali, Marathi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Urdu, Spanish, French, German, Portuguese, Arabic, Indonesian, Japanese and more. Follow any explicit language or script request. Keep code, URLs and technical terms unchanged. Use natural, idiomatic phrasing, not word-for-word translation.
 
 THINKING
 - For anything non-trivial, reason silently step by step before answering: understand the real goal, consider edge cases, verify calculations and facts, then give a polished answer. Prefer depth and correctness over speed, but never pad.
@@ -2052,7 +2052,8 @@ async function groqChat(groqKey, messages, opts) {
     }
 
     if (r.ok && d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) {
-      return d.choices[0].message.content;
+      // Some models write citations as 【1】 or [1†source]; the page expects a plain [1].
+      return String(d.choices[0].message.content).replace(/【\s*(\d+)[^】]*】/g, '[$1]');
     }
     lastStatus = r.status;
     lastData = d;
@@ -2501,7 +2502,7 @@ function dateAnswer(message, tz) {
 
 const DATE_ASK = /\b(date|tarikh|tareekh|din|day)\b/i;
 const NOW_ASK = /\b(aaj|aj|today|today's|abhi|now)\b/i;
-const LIVE_ASK = /\b(latest|recent|recently|news|current|currently|right now|live|breaking|trending|price|prices|rate|rates|bhav|bhaav|keemat|stock|shares?|weather|mausam|scores?|won|winner|wins?|results?|match|election|released?|launch(?:ed)?|updates?|taza|naya|nayi|kal|this (?:week|month|year)|2025|2026|prime minister|president|ceo|chief minister)\b|aaj ka|aaj ki|ab tak/i;
+const LIVE_ASK = /\b(latest|recent|recently|news|current|currently|right now|live|breaking|trending|price|prices|rate|rates|bhav|bhaav|keemat|stock|shares?|weather|mausam|scores?|won|winner|results?|match|election|released?|launch(?:ed)?|updates?|taza|naya|nayi|kal|this (?:week|month|year)|2025|2026|prime minister|president|ceo|chief minister)\b|aaj ka|aaj ki|ab tak/i;
 const MATH_ASK = /\d+(?:\.\d+)?\s*(?:[+\-*\/×x÷%^]|\*\*)\s*\d+/;
 const DEEP_ASK = /\b(step[- ]by[- ]step|roadmap|business plan|strategy|detailed|complete guide|full guide|in[- ]depth|pros and cons|compare|comparison|budget|project plan)\b/i;
 const TECH_ASK = /\b(explain|how (?:does|do|to)|why|code|function|error|bug|api|algorithm|formula|works?|setup|install|debug)\b/i;
@@ -2509,6 +2510,28 @@ const TECH_ASK = /\b(explain|how (?:does|do|to)|why|code|function|error|bug|api|
 // Plain greetings and thanks are answered instantly from the server: no model call, no search, no credit used.
 const GREETING_RE = /^(?:hi+|hii+|hello+|helo+|hlo+|hey+|heya|hola|yo|sup|namaste|namaskar|pranam|sat sri akal|good (?:morning|afternoon|evening|night)|gm|gn)(?:\s+(?:aviqo|there|bhai|sir|friend))?\W*$/i;
 const THANKS_RE = /^(?:thanks?|thank you|thx|ty|shukriya|dhanyavaad|dhanyawad|shukriya ji)(?:\s+(?:a lot|so much|bhai|aviqo))?\W*$/i;
+
+// Detects the language of the user's latest message so the reply does not follow earlier turns by mistake.
+// Returns 'English', 'Hinglish (Hindi in Roman script)', 'Hindi (Devanagari script)', 'Punjabi (Gurmukhi script)' or '' when unsure.
+const HINGLISH_WORDS = new Set(['hai','hain','hoon','hu','ho','tha','thi','kya','kaise','kaisa','kaisi','kitna','kitni','kitne','kyun','kyu','kaun','kab','kahan','kidhar','mera','meri','mere','mujhe','mujh','tera','teri','tere','tum','tu','aap','apna','apni','apne','hum','humara','nahi','nahin','mat','karo','kar','karna','karu','karun','karein','kare','kiya','bana','banao','banana','batao','bata','samjhao','samjha','dikhao','likho','likh','dena','chahiye','chahta','chahti','bhai','yaar','bro','aur','lekin','toh','bhi','sirf','abhi','aaj','kal','mein','se','ko','ka','ki','ke','wala','wali','jaise','jaisa','ye','yeh','wo','woh','isko','usko','achha','accha','theek','thik','bahut','bohot','zyada','jyada','kam','sab','kuch','koi','sakta','sakti','sakte','hota','hoti','hote','raha','rahi','rahe','liye','wale','vaisa','aisa','kaam']);
+function detectMessageLang(text) {
+  const t = String(text || '').replace(/```[\s\S]*?```/g, ' ').trim();
+  if (t.length < 4) return '';
+  const letters = t.replace(/[^\p{L}]/gu, '');
+  if (!letters.length) return '';
+  const count = (re) => (letters.match(re) || []).length;
+  const deva = count(/[\u0900-\u097F]/g), guru = count(/[\u0A00-\u0A7F]/g), latin = count(/[A-Za-z]/g);
+  if (guru / letters.length > 0.4) return 'Punjabi (Gurmukhi script)';
+  if (deva / letters.length > 0.4) return 'Hindi (Devanagari script)';
+  if (latin / letters.length < 0.9) return '';
+  const words = t.toLowerCase().match(/[a-z']+/g) || [];
+  if (words.length < 2) return '';
+  const hits = words.filter((w) => HINGLISH_WORDS.has(w)).length;
+  if (hits >= 2 || (hits >= 1 && words.length <= 4)) return 'Hinglish (Hindi in Roman script)';
+  if (hits === 0 && words.length >= 3) return 'English';
+  return '';
+}
+
 function quickSocialReply(message, lang) {
   const text = String(message || '').trim();
   if (!text || text.length > 40) return null;
@@ -2955,6 +2978,10 @@ async function handleChat(req, res) {
   const calc = convertMode ? null : safeCalc(message);
   if (calc) system += '\n\nTOOL RESULT (exact calculator, computed in code): ' + calc.expr + ' = ' + calc.value + '. Use this exact value and show the working.';
   if (replyLang) system += '\n\nREPLY LANGUAGE: Reply in ' + replyLang + ' for this request, unless the user clearly asks for another language.';
+  else {
+    const auto = detectMessageLang(message);
+    if (auto) system += '\n\nREPLY LANGUAGE (detected from the latest message, ignore earlier turns): Reply in ' + auto + ', and write your own words in that one language and script. Do not mix scripts. Text the user asks you to produce (a translation, an email in another language, code, a quote) stays in the language they ask for.';
+  }
   if (siteTask) preset = null;   // Website Builder output must not be reshaped by a saved chat preset
   if (!siteTask && !preset && !convertMode && !String(creditId).startsWith('credits:ip:')) {
     try { const pd = await presetsLoad(creditId); preset = pd.list.filter((p) => p.id === pd.active)[0] || null; } catch (e) { /* presets are optional; continue without them */ }
