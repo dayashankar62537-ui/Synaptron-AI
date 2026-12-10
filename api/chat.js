@@ -2338,9 +2338,14 @@ const FREE_CREDITS = 10;
 // Change the wait with the Vercel variable FREE_CREDIT_WINDOW_HOURS (default 5). Paid users are never limited.
 const FREE_WINDOW_MS = Math.max(0.05, Number(cleanEnv(process.env.FREE_CREDIT_WINDOW_HOURS)) || 5) * 3600000;
 
+// 10 free credits = 20 questions (0.5 each) or 4 images (2.5 each). Deep Research costs 3.
+// Balances may now be halves like 9.5, so they are changed with INCRBYFLOAT (exact for halves).
+const CHAT_COST = 0.5;
+const IMAGE_COST = 2.5;
 function creditCost(mode) {
-  return mode.search === 'deep' ? 3 : 1;
+  return mode.search === 'deep' ? 3 : CHAT_COST;
 }
+export { CHAT_COST, IMAGE_COST };
 
 function creditKey(user, ip) {
   const email = user && typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
@@ -2412,9 +2417,9 @@ function formatWait(ms) {
 // Takes `cost` credits. Returns the new balance, or null if there are not enough.
 async function spendCredits(key, cost) {
   await getCreditState(key);
-  const left = Number(await redisCmd(['DECRBY', key, String(cost)]));
+  const left = Math.round(Number(await redisCmd(['INCRBYFLOAT', key, String(-cost)])) * 100) / 100;
   if (left < 0) {
-    await redisCmd(['INCRBY', key, String(cost)]);
+    await redisCmd(['INCRBYFLOAT', key, String(cost)]);
     return null;
   }
   return left;
@@ -2422,7 +2427,7 @@ async function spendCredits(key, cost) {
 
 async function refundCredits(key, cost) {
   try {
-    await redisCmd(['INCRBY', key, String(cost)]);
+    await redisCmd(['INCRBYFLOAT', key, String(cost)]);
   } catch (e) {
     console.error('Credits refund failed', e && e.message);
   }
