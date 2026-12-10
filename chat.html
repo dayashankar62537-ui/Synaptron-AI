@@ -6633,8 +6633,36 @@
     ['Astronaut in orbit','🚀','#2b5cff,#0b1033','Astronaut floating above Earth at golden hour, cinematic lighting, ultra detailed'],
     ['Watercolor landscape','🏔️','#8ec5fc,#e0c3fc','Soft watercolour landscape of misty mountains and a calm lake at dawn'],
     ['Product shot','🧴','#f8c8dc,#c9a0dc','Studio product photo of a minimal skincare bottle on a pastel podium, soft shadows'],
-    ['Indian thali','🍛','#f39c12,#b9770e','Overhead photo of a colourful Indian thali with dal, sabzi, roti and rice, natural light']
+    ['Indian thali','🍛','#f39c12,#b9770e','Overhead photo of a colourful Indian thali with dal, sabzi, roti and rice, natural light'],
+    ['Timeline of the Civil War','📜','#b08a57,#4a3418','Vintage infographic poster: a timeline of the American Civil War 1861-1865 with small sepia portraits, battle maps and dates, parchment style'],
+    ['Anime portrait','✨','#4a6cf7,#f5a3c7','Trending anime art-style portrait of a smiling young man winking and pointing at the viewer, confident line-work, flat cel shading, bookshelf background'],
+    ['Fix lighting','💡','#ffd89b,#19547b','Warm natural portrait of a young woman by a window with soft dappled sunlight on her face, shallow depth of field, photorealistic'],
+    ['Studio headshot','📸','#3a3a3a,#9a8a7a','Professional studio headshot of a smiling woman with curly hair, denim jacket, soft key light, neutral grey backdrop'],
+    ['Chibi stickers','🐶','#ffd1dc,#ff9aa2','Sheet of chibi-style die-cut stickers: a cute boy hugging a golden retriever, hearts and sparkles, thick white border, flat colours'],
+    ['Cross-section','🎧','#d9d4c7,#2e4a7a','Technical cross-section illustration of a wireless earbud with labelled internal parts, blue and cream, clean engineering diagram'],
+    ['Blueprint poster','📐','#1d4ed8,#0b1b5e','Blueprint-style poster of a strawberry with white technical line drawing, measurements and annotations, deep blue background'],
+    ['Mini me','🧍','#6b5b4b,#1f1a16','Miniature diorama of a man sitting at a table with tiny figures of himself building a wooden block tower, tilt-shift photography'],
+    ['3D avatar','🕶️','#38b6ff,#ff7e5f','Stylised 3D avatar of a young woman with orange sunglasses and a flower in her hair, Pixar-like render, sky blue background'],
+    ['Icon designs','🦎','#e8efe3,#9ac79a','Set of four flat green chameleon icon designs in a 2 by 2 grid, minimal vector style, white background'],
+    ['Interior design','🛋️','#d8c3a5,#6b4f3a','Bright modern living room interior with warm wood, linen sofa, plants and large windows, architectural photography'],
+    ['Disco mode','🪩','#5b5f97,#1b1b2f','A chrome mirror-ball covered dinosaur toy on a dark reflective floor, disco lights, studio photo, highly detailed'],
+    ['Cricket victory','🏏','#1e9e5a,#0a3d2a','Joyful cricket player lifting his arms in celebration in a floodlit stadium at night, crowd blurred behind, sports photography'],
+    ['Handwritten style','✍️','#5aa9e6,#1d3f72','Handwritten note on lined paper in elegant cursive about a happy memory, soft blue tint, close-up photo'],
+    ['Wanderlust collage','🧿','#7a5230,#2b1a0e','Wanderlust travel collage: a woman by the sea in Santorini, handwritten postcard, evil-eye charm, warm vintage tones'],
+    ['Tiranga outfit','🇮🇳','#ff9933,#138808','Portrait of a young man in a white kurta with a saffron and green tricolour stole, festive balcony with marigold garlands and warm lights, photorealistic'],
+    ['Underwater','🫧','#2bb3c0,#0b3b5c','Dreamy underwater portrait of a woman with flowing hair, sunlight rays and bubbles around her face, cinematic, photorealistic'],
+    ['Summer list','🍋','#f6c177,#c97b3a','Illustrated summer bucket list on a peach background: checkboxes beside a picnic basket, lavender field, seafood paella and a farmers market stall, flat sticker style'],
+    ['Pin collection','📌','#b79cf0,#6a4fc4','Collection of enamel pins on a purple background: paint palette, noodle bowl, tennis racket, cactus and desert mountains, a woman in a blue top, flat vector style'],
+    ['Good morning','☕','#f4a259,#3a5a40','Good morning scene: steaming black coffee mug on a wooden railing with white flowers, misty mountain lake at sunrise, warm golden light'],
+    ['App design','📱','#ff6b9d,#2a1b5e','Three mobile app screens side by side: a bold tennis club app, a colourful restaurant booking app called tinytable, and an elegant bakery app, modern UI design'],
+    ['Luxe collage','🌺','#7a3b2e,#2a1410','Luxe editorial collage of a woman in a maroon sari beside lilies, rich warm tones, film grain, cinematic'],
+    ['Makeup guide','💄','#f2d0c4,#8a4b3d','Makeup guide infographic: close-up of a face with four labelled swatches for brows, eyes, complexion and lips, clean beauty editorial layout'],
+    ['Enhance photos','🎈','#e63946,#457b9d','Colourful family birthday celebration with balloons and a cake, warm candid photo, enhanced sharpness and bright natural colours'],
+    ['Scribble','🖍️','#f1e3b0,#6b8e23','Playful child-like scribble drawing of a smiling couple in formal wear, wobbly crayon lines, white paper, whimsical'],
+    ['Color analysis','🎨','#e8d5c4,#7d5a44','Personal colour analysis sheet: a portrait of a woman surrounded by palettes of flattering and unflattering colours with ticks and crosses, clean infographic']
   ];
+  window.AVIQO_TREND=TREND;
+  window.aviqoCoverFb=function(im){ if(!im.dataset.p){ im.dataset.p='1'; im.src=im.src.replace(/\.jpg$/,'.png'); } else { im.remove(); } };
 var ART=[
 /*0 Stickers*/`<rect width="200" height="250" fill="#f2f0ec"/><path d="M20 30q10-28 48-18t30 42-34 38-48-14-6-48z" fill="#f7c948"/><g transform="translate(60,70)"><path d="M-30 -8l6-28 20 14h8l20-14 6 28q6 30-30 32t-30-32z" fill="#151515"/><circle cx="-11" cy="-4" r="4.5" fill="#f7c948"/><circle cx="11" cy="-4" r="4.5" fill="#f7c948"/><path d="M-3 6h6l-3 4z" fill="#ff8aa8"/></g><circle cx="150" cy="50" r="30" fill="#1d9a58" stroke="#fff" stroke-width="5"/><path d="M130 62h40l-5 20h-30z" fill="#e8467c"/><path d="M150 62v-22M150 48q-16-4-16-16 14 0 16 16zM150 48q16-4 16-16-14 0-16 16z" stroke="#e9ffe9" stroke-width="3" fill="#7be0a0"/><g transform="rotate(-8 130 170)"><rect x="82" y="120" width="96" height="96" rx="22" fill="#ee6a2b" stroke="#fff" stroke-width="5"/><circle cx="130" cy="168" r="30" fill="#ffd9b0"/><path d="M102 160q4-34 28-32t28 32q-8-14-28-14t-28 14z" fill="#d9531e"/><path d="M104 176q26 36 52 0 0 20-26 24t-26-24z" fill="#d9531e"/><circle cx="120" cy="166" r="3" fill="#222"/><circle cx="140" cy="166" r="3" fill="#222"/><path d="M122 182q8 6 16 0" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>`,
 /*1 Independence Day*/`<defs><linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a3c"/><stop offset=".55" stop-color="#ffd9a0"/><stop offset="1" stop-color="#fff4e0"/></linearGradient></defs><rect width="200" height="250" fill="url(#a1)"/><circle cx="100" cy="132" r="46" fill="#fff2c4" opacity=".9"/><circle cx="100" cy="132" r="30" fill="#ffd45a"/><path d="M0 150h200v100H0z" fill="#2c3e6b"/><path d="M0 150l20-14 14 8 22-24 8 10 16-12 12 18 18-30 14 20 18-16 20 22 18-10 20 28z" fill="#1d2b52"/><path d="M100 82q-14 10-14 28h28q0-18-14-28z" fill="#1d2b52"/><rect x="92" y="108" width="16" height="30" fill="#1d2b52"/><path d="M0 170q25-8 50 0t50 0 50 0 50 0v80H0z" fill="#3b5a96" opacity=".7"/><rect x="0" y="212" width="200" height="12" fill="#ff9933"/><rect x="0" y="224" width="200" height="12" fill="#fff"/><rect x="0" y="236" width="200" height="14" fill="#138808"/><circle cx="100" cy="230" r="5" fill="none" stroke="#1b3a9a" stroke-width="1.4"/><text x="100" y="40" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="17" fill="#6b1f00" letter-spacing="1">INDEPENDENCE</text><text x="100" y="62" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="22" fill="#6b1f00" letter-spacing="3">DAY</text><text x="100" y="84" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="11" fill="#8a3a10">Jai Hind</text>`,
@@ -6690,7 +6718,7 @@ var ART=[
       bodyEl.innerHTML='<div class="cc-im-grid">'+TREND.map(function(t,i){
         var c=t[2].split(',');
         var art=ART[i]?'<svg viewBox="0 0 200 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+ART[i]+'</svg>':t[1];
-        return '<button class="cc-im-tile" type="button" data-i="'+i+'" style="background:linear-gradient(145deg,'+c[0]+','+c[1]+')"><span class="art">'+art+'</span><img class="photo" alt="" loading="lazy" src="/trending/'+slug(t[0])+'.jpg" onerror="this.remove()"><span class="cap">'+esc(t[0])+'</span></button>';
+        return '<button class="cc-im-tile" type="button" data-i="'+i+'" style="background:linear-gradient(145deg,'+c[0]+','+c[1]+')"><span class="art">'+art+'</span><img class="photo" alt="" loading="lazy" src="/trending/'+slug(t[0])+'.jpg" onerror="aviqoCoverFb(this)"><span class="cap">'+esc(t[0])+'</span></button>';
       }).join('')+'</div>';
       return;
     }
