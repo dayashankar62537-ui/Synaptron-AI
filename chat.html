@@ -2099,6 +2099,16 @@
 @keyframes limShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @media (max-width:640px){.cc .lim-bar{margin:0 12px 10px; flex-wrap:wrap;} .lim-bar .lim-btn{width:100%;}}
 </style>
+
+<style id="aviqo-codeprev">
+.code-block .code-tools{display:flex; align-items:center; gap:4px;}
+.code-block .code-tab{border:0; background:none; color:#b9b9b0; cursor:pointer; font:12px 'Inter',sans-serif; padding:3px 9px; border-radius:6px;}
+.code-block .code-tab.on{background:rgba(255,255,255,.14); color:#fff;}
+.code-block .code-prev{height:440px; background:#fff; border-top:1px solid rgba(255,255,255,.08);}
+.code-block .code-frame{display:block; width:100%; height:100%; border:0; background:#fff;}
+.code-block .code-prev[hidden], .code-block pre[hidden]{display:none !important;}
+@media (max-width:640px){.code-block .code-prev{height:360px;} .code-block .code-tab{padding:3px 6px;}}
+</style>
 </head>
 <body class="cc">
 <div id="imgLb" class="img-lb" hidden role="dialog" aria-modal="true" aria-label="Image preview">
@@ -3440,11 +3450,42 @@
         const nl = part.indexOf('\n');
         const lang = nl > -1 ? part.slice(0, nl).trim() : '';
         const code = (nl > -1 ? part.slice(nl + 1) : part).replace(/\n$/, '');
-        html += `<div class="code-block"><div class="code-head"><span>${escapeHtml(lang || 'code')}</span><button type="button" class="code-copy">Copy</button></div><pre><code>${escapeHtml(code)}</code></pre></div>`;
+        if(isPreviewableCode(lang, code)){
+          html += `<div class="code-block has-prev"><div class="code-head"><span>${escapeHtml(lang || 'html')}</span><span class="code-tools"><button type="button" class="code-tab on" data-t="preview">Preview</button><button type="button" class="code-tab" data-t="code">Code</button><button type="button" class="code-tab" data-t="full">Full screen</button><button type="button" class="code-copy">Copy</button></span></div><div class="code-prev"><iframe class="code-frame" sandbox="allow-scripts" title="Preview" srcdoc="${attrEsc(previewDocFor(lang, code))}"></iframe></div><pre hidden><code>${escapeHtml(code)}</code></pre></div>`;
+        } else {
+          html += `<div class="code-block"><div class="code-head"><span>${escapeHtml(lang || 'code')}</span><button type="button" class="code-copy">Copy</button></div><pre><code>${escapeHtml(code)}</code></pre></div>`;
+        }
       }
     });
     return html;
   }
+
+  // HTML and SVG code blocks get a live Preview (sandboxed: scripts run, but no access to this page)
+  function isPreviewableCode(lang, code){
+    var l = String(lang || '').toLowerCase().trim();
+    if(l === 'svg') return /<svg[\s>]/i.test(code);
+    if(l === 'html' || l === 'htm' || l === ''){
+      if(/<!doctype html|<html[\s>]|<body[\s>]/i.test(code)) return true;
+      return l !== '' && code.length > 200 && /<(div|section|main|header|canvas|button|form|svg)[\s>]/i.test(code);
+    }
+    return false;
+  }
+  function previewDocFor(lang, code){
+    var l = String(lang || '').toLowerCase().trim();
+    if(l === 'svg') code = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#fff}body{display:grid;place-items:center}svg{max-width:100%;max-height:100vh}</style></head><body>' + code + '</body></html>';
+    else if(!/<html[\s>]|<!doctype/i.test(code)) code = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>' + code + '</body></html>';
+    return sitePreviewDoc(code);
+  }
+  document.addEventListener('click', function(e){
+    var tab = e.target.closest && e.target.closest('.code-tab');
+    if(!tab) return;
+    var box = tab.closest('.code-block'); if(!box) return;
+    var t = tab.dataset.t;
+    if(t === 'full'){ var c = box.querySelector('code'); if(c) openSiteFull(previewDocFor(box.querySelector('.code-head span').textContent, c.textContent)); return; }
+    box.querySelector('.code-prev').hidden = t !== 'preview';
+    box.querySelector('pre').hidden = t !== 'code';
+    box.querySelectorAll('.code-tab[data-t="preview"],.code-tab[data-t="code"]').forEach(function(b){ b.classList.toggle('on', b === tab); });
+  });
 
   // Copy button for code blocks
   document.addEventListener('click', (e)=>{
