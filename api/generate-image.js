@@ -31,6 +31,8 @@ const BUDGET_MS = 50000;    // whole request, leaves room under maxDuration
 const IMAGE_COST = 2;
 const DAILY_IMAGE_LIMIT = 5;
 const FREE_CREDITS = 10;
+// Same usage window as api/chat.js: it starts with the first reply or image and lasts CREDIT_WINDOW_HOURS (default 5).
+const WINDOW_MS = Math.max(1, Number((process.env.CREDIT_WINDOW_HOURS || '').trim()) || 5) * 3600 * 1000;
 const JPEG_QUALITY = 90;    // sharp, ChatGPT-like quality at 1024 px; file stays far smaller than the raw PNG
 
 // Model capabilities. The provider documents only prompt and steps for FLUX.1 schnell, so the
@@ -100,14 +102,36 @@ async function isPaid(id) {
   return v === 'paid';
 }
 
+function resetKey(key) { return 'creset:' + key.replace(/^credits:/, ''); }
+
 async function getCredits(key) {
   await redisCmd(['SETNX', key, String(FREE_CREDITS)]);
-  return Number(await redisCmd(['GET', key])) || 0;
+  const rk = resetKey(key);
+  const until = Number(await redisCmd(['GET', rk])) || 0;
+  if (until && until <= Date.now()) {
+    await redisCmd(['SET', key, String(FREE_CREDITS)]);
+    await redisCmd(['DEL', rk]);
+  }
+  let left = Number(await redisCmd(['GET', key])) || 0;
+  // Empty balance with no running window = an old account from before windows existed: fresh start.
+  if (left <= 0 && !(until && until > Date.now())) {
+    await redisCmd(['SET', key, String(FREE_CREDITS)]);
+    left = FREE_CREDITS;
+  }
+  return left;
+}
+
+async function resetInFor(key) {
+  try {
+    const until = Number(await redisCmd(['GET', resetKey(key)])) || 0;
+    return until ? Math.max(0, until - Date.now()) : 0;
+  } catch (e) { return 0; }
 }
 
 // Returns the new balance, or null if there are not enough credits.
 async function spendCredits(key, cost) {
   await getCredits(key);
+  await redisCmd(['SET', resetKey(key), String(Date.now() + WINDOW_MS), 'NX']);
   const left = Number(await redisCmd(['DECRBY', key, String(cost)]));
   if (left < 0) {
     await redisCmd(['INCRBY', key, String(cost)]);
@@ -331,6 +355,7 @@ async function handleImage(req, res, state) {
         return res.status(402).json({
           error: 'You do not have enough credits for an image (it costs 2). Upgrade to a paid plan to keep creating.',
           credits: 0,
+          resetIn: await resetInFor(who.key),
           upgrade: true
         });
       }
