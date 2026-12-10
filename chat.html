@@ -2593,9 +2593,9 @@
     try{ u = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); }catch(e){}
     document.getElementById('acctEmail').textContent = u && u.email ? u.email : 'Guest';
     var n = creditsLeft === null ? CREDIT_MAX : creditsLeft;
-    document.getElementById('acctCredits').textContent = n <= 0
+    document.getElementById('acctCredits').textContent = (typeof creditLabel === 'function') ? creditLabel(n) : (n <= 0
       ? 'Free plan · 0 credits left'
-      : 'Free plan · ' + n + (n === 1 ? ' credit' : ' credits') + ' left';
+      : 'Free plan · ' + n + (n === 1 ? ' credit' : ' credits') + ' left');
     document.getElementById('acctBar').style.width = Math.max(0, Math.min(100, n / CREDIT_MAX * 100)) + '%';
     document.getElementById('acctLangVal').textContent = replyLang() || 'Auto';
   }
@@ -3784,12 +3784,35 @@
     catch(e){ return null; }
   }
 
-  function showCredits(n){
+  let creditsResetAt = 0;            // when free credits come back (ms since 1970, on this device's clock)
+  function waitText(ms){
+    var mins = Math.max(1, Math.ceil(ms / 60000));
+    if(mins < 60) return mins + (mins === 1 ? ' minute' : ' minutes');
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return h + (h === 1 ? ' hour' : ' hours') + (m ? ' ' + m + ' min' : '');
+  }
+  function shortWait(ms){
+    var mins = Math.max(1, Math.ceil(ms / 60000));
+    return mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm';
+  }
+  function creditLabel(n){
+    if(n <= 0) return creditsResetAt > Date.now() ? 'Free plan · 0 credits · resets in ' + shortWait(creditsResetAt - Date.now()) : 'Free plan · 0 credits left';
+    return 'Free plan · ' + n + (n === 1 ? ' credit' : ' credits') + ' left';
+  }
+  function showCredits(n, resetIn){
     creditsLeft = n;
+    creditsResetAt = n <= 0 && resetIn > 0 ? Date.now() + resetIn : 0;
     updateAcctMenu();
     if(!CC_PLAN_EL) return;
-    CC_PLAN_EL.textContent = n <= 0 ? 'Free plan · 0 credits left' : 'Free plan · ' + n + (n === 1 ? ' credit' : ' credits') + ' left';
+    CC_PLAN_EL.textContent = creditLabel(n);
   }
+  // keeps the countdown fresh and fetches the new balance the moment the wait is over
+  setInterval(function(){
+    if(!creditsResetAt) return;
+    if(Date.now() >= creditsResetAt){ creditsResetAt = 0; refreshCredits(); return; }
+    if(CC_PLAN_EL) CC_PLAN_EL.textContent = creditLabel(creditsLeft);
+    updateAcctMenu();
+  }, 5000);
 
   async function refreshCredits(){
     try{
@@ -3798,13 +3821,14 @@
         body: JSON.stringify({ balanceOnly: true, user: { email: currentUserEmail() } })
       });
       const data = await res.json().catch(()=>null);
-      if(res.ok && data && typeof data.credits === 'number') showCredits(data.credits);
+      if(res.ok && data && typeof data.credits === 'number') showCredits(data.credits, data.resetIn);
     }catch(e){ /* keep the default label if the check fails */ }
   }
 
   function addUpgradeMsg(){
-    addAiMsg('You have used your free credits. Upgrade to keep chatting.');
-    setTimeout(function(){ window.openUpgrade && window.openUpgrade('You have used your free credits. Choose a plan to keep chatting.'); }, 400);
+    var wait = creditsResetAt > Date.now() ? waitText(creditsResetAt - Date.now()) : '';
+    addAiMsg(wait ? 'You have used your free credits. They come back in ' + wait + ', or upgrade to keep chatting now.' : 'You have used your free credits. Upgrade to keep chatting.');
+    setTimeout(function(){ window.openUpgrade && window.openUpgrade(wait ? 'Your free credits come back in ' + wait + '. Choose a plan to keep chatting now.' : 'You have used your free credits. Choose a plan to keep chatting.'); }, 400);
   }
 
   refreshCredits();
@@ -3857,8 +3881,8 @@
       signal: ctrl.signal
     });
     const data = await res.json().catch(()=>null);
-    if(data && typeof data.credits === 'number') showCredits(data.credits);
-    if(res.status === 402) showCredits(0);
+    if(data && typeof data.credits === 'number') showCredits(data.credits, data.resetIn);
+    if(res.status === 402 && !(data && typeof data.credits === 'number')) showCredits(0);
     if(!res.ok){
       throw new Error(data && data.error ? data.error
         : (res.status === 504 ? 'The request took too long. Please try again, or use Web Search for a faster answer.' : (res.status === 500 || res.status === 503 ? 'Aviqo could not finish this answer. Please try again. If it keeps happening, try Web Search mode or a shorter question.' : 'Request failed (' + res.status + ')')));
@@ -4252,8 +4276,8 @@
       body: JSON.stringify(payload), signal: ctrl.signal
     });
     const data = await res.json().catch(()=>null);
-    if(data && typeof data.credits === 'number') showCredits(data.credits);
-    if(res.status === 402) showCredits(0);
+    if(data && typeof data.credits === 'number') showCredits(data.credits, data.resetIn);
+    if(res.status === 402 && !(data && typeof data.credits === 'number')) showCredits(0);
     if(!res.ok){
       throw new Error(data && data.error ? data.error : (res.status === 504 ? 'The request took too long. Please try again.' : 'Aviqo could not finish the website.'));
     }
@@ -4463,7 +4487,7 @@
     input.value = '';
     autoGrow();
     if(imageToSend || fileToSend){ clearAttachment(); }
-    if(creditsLeft !== null && creditsLeft <= 0){ addUpgradeMsg(); return; }
+    if(creditsLeft !== null && creditsLeft <= 0 && !(creditsResetAt && Date.now() >= creditsResetAt)){ addUpgradeMsg(); return; }
     // Build a website (inside this chat): the first answer is the brief, later messages are changes to the site
     if(siteFlow && !imageToSend && !fileToSend && trimmed){
       if(siteFlow.stage === 'building') siteFlow.stage = siteFlow.html ? 'ready' : 'ask';   // an earlier build was stopped
