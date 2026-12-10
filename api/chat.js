@@ -3503,9 +3503,46 @@ async function handleTts(req, res) {
   }
 }
 
+// ---------------------------------------------------------------------
+// Like / dislike feedback. POST /api/chat { action:'feedback', rating:'up'|'down', reply, comment? }
+// Saved to the Supabase table chat_feedback (run feedback_table.sql once). It lives inside this function on purpose:
+// Vercel's free plan allows only 12 functions per deployment, so a separate api/feedback.js can make the deploy fail.
+// Optional Vercel variables: SUPABASE_URL, SUPABASE_KEY. The defaults are the project and publishable key already in the support page.
+// ---------------------------------------------------------------------
+async function handleFeedback(req, res) {
+  const ip = clientIp(req);
+  if (rateLimited(ip, 'feedback', 30, 10 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
+  const b = req.body || {};
+  const rating = b.rating === 'up' || b.rating === 'down' ? b.rating : null;
+  if (!rating) return res.status(400).json({ error: 'Invalid rating.' });
+  const sbUrl = (cleanEnv(process.env.SUPABASE_URL) || 'https://iiktxvssnwaonzbdikta.supabase.co').replace(/\/+$/, '');
+  const sbKey = cleanEnv(process.env.SUPABASE_KEY) || 'sb_publishable_VJdIQ1D3_AxmoboLq8eH7A_tOcHEgE3';
+  const row = {
+    rating,
+    reply: typeof b.reply === 'string' ? b.reply.slice(0, 1500) : '',
+    comment: typeof b.comment === 'string' ? b.comment.trim().slice(0, 1000) : ''
+  };
+  try {
+    const r = await fetchWithTimeout(sbUrl + '/rest/v1/chat_feedback', {
+      method: 'POST',
+      headers: { apikey: sbKey, Authorization: 'Bearer ' + sbKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(row)
+    }, 8000);
+    if (!r.ok) {
+      console.error('Supabase feedback insert failed', r.status, (await r.text().catch(() => '')).slice(0, 300));
+      return res.status(503).json({ error: 'Could not save your feedback right now.' });
+    }
+    return res.status(200).json({ ok: true });
+  } catch (e) {
+    console.error('Feedback error', e && e.message);
+    return res.status(503).json({ error: 'Could not save your feedback right now.' });
+  }
+}
+
 export default async function handler(req, res) {
   try {
     if (req.query && req.query.connectors) return await CONNECTORS.handle(req, res);
+    if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'feedback') return await handleFeedback(req, res);
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'tts') return await handleTts(req, res);
     if (req.method === 'GET' && req.query && req.query.share) return await handleShare(req, res);
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'share') return await handleShare(req, res);
