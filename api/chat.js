@@ -1615,7 +1615,7 @@ FORMATTING
 - Never expose raw HTML entities, stray escape characters or broken syntax.
 
 PRODUCT CAPABILITIES (be accurate)
-- USAGE LIMITS (answer accurately if asked "kitna chat kar sakta hoon", "limit kab khatam hogi"): the Free plan starts with 10 credits. A normal chat message costs 0.5 credit (about 20 messages), Deep Research costs 3 and an image costs 2.5. When credits reach 0 the chat pauses and shows when the free credits come back (about 5 hours after the limit is reached). Paid plans keep chatting without this pause; details are on the Upgrade page. Do not promise exact numbers beyond this.
+- USAGE LIMITS (answer accurately if asked "kitna chat kar sakta hoon", "limit kab khatam hogi"): the Free plan works like a usage window. It starts with 10 credits when you send your first message and refills about 5 hours later. A short chat message costs about 0.5 credit (roughly 20 messages), longer conversations cost a bit more per message, Deep Research costs 3 and an image costs 2.5. When credits reach 0 the chat pauses and shows a countdown to the reset. Paid plans keep chatting without this pause; details are on the Upgrade page. Do not promise exact numbers beyond this.
 - You can help with questions, planning, study, writing, coding, analysis and explaining Aviqo AI features.
 - Users control the answer style by simply asking: "short", "detailed", "bullet points" or "copy-ready draft" (or "isko bullets mein karo" for your previous answer). They can type "improve my prompt: ..." to get a clearer prompt. They can manage saved presets by typing: "save preset NAME: instructions", "use preset NAME", "show my presets", "turn off preset" or "delete preset NAME". There are no buttons for these; everything happens by typing.
 - If a photo is attached, you can describe or discuss it, but you cannot create or edit images.
@@ -2357,8 +2357,21 @@ const FREE_WINDOW_MS = Math.max(0.05, Number(cleanEnv(process.env.FREE_CREDIT_WI
 // Balances may now be halves like 9.5, so they are changed with INCRBYFLOAT (exact for halves).
 const CHAT_COST = 0.5;
 const IMAGE_COST = 2.5;
-function creditCost(mode) {
-  return mode.search === 'deep' ? 3 : CHAT_COST;
+// Like Claude, longer conversations use the limit up faster: a short chat costs 0.5 credit, and every extra
+// 8000 characters of conversation (history + new message) add 0.25, up to 2 credits per message.
+function contextChars(msgs) {
+  let n = 0;
+  for (const m of msgs || []) {
+    if (!m || m.role === 'system') continue;
+    if (typeof m.content === 'string') n += m.content.length;
+    else if (Array.isArray(m.content)) for (const p of m.content) if (p && typeof p.text === 'string') n += p.text.length;
+  }
+  return n;
+}
+function creditCost(mode, chars) {
+  if (mode.search === 'deep') return 3;
+  const extra = Math.floor(Math.max(0, (chars || 0) - 8000) / 8000) * 0.25;
+  return Math.min(2, CHAT_COST + extra);
 }
 export { CHAT_COST, IMAGE_COST };
 
@@ -2395,29 +2408,24 @@ async function isPaidUser(key) {
 
 function creditResetKey(key) { return 'creditsreset:' + key.replace(/^credits:/, ''); }
 
-// Gives a new user the starting balance, applies a due reset, and returns { credits, resetIn }.
-// resetIn = milliseconds until free credits come back (0 when the user still has credits).
+// Rolling usage window, like Claude: the timer starts with the first message you send. When it ends, the balance
+// goes back to FREE_CREDITS, whether you used all of it or not. Returns { credits, resetIn } (resetIn = ms until reset).
 async function getCreditState(key) {
   await redisCmd(['SETNX', key, String(FREE_CREDITS)]);
-  let credits = Number(await redisCmd(['GET', key])) || 0;
   const rk = creditResetKey(key);
   const resetAt = Number(await redisCmd(['GET', rk])) || 0;
   const now = Date.now();
-  if (credits <= 0) {
-    if (!resetAt) {
-      const at = now + FREE_WINDOW_MS;
-      await redisCmd(['SET', rk, String(at), 'NX']);
-      return { credits: 0, resetIn: FREE_WINDOW_MS };
-    }
-    if (now >= resetAt) {
-      await redisCmd(['SET', key, String(FREE_CREDITS)]);
-      await redisCmd(['DEL', rk]);
-      return { credits: FREE_CREDITS, resetIn: 0 };
-    }
-    return { credits: 0, resetIn: resetAt - now };
+  if (resetAt && now >= resetAt) {
+    await redisCmd(['SET', key, String(FREE_CREDITS)]);
+    await redisCmd(['DEL', rk]);
+    return { credits: FREE_CREDITS, resetIn: 0 };
   }
-  if (resetAt) await redisCmd(['DEL', rk]);   // credits were refunded or topped up: the old timer no longer applies
-  return { credits, resetIn: 0 };
+  const credits = Number(await redisCmd(['GET', key])) || 0;
+  if (credits <= 0 && !resetAt) {
+    await redisCmd(['SET', rk, String(now + FREE_WINDOW_MS), 'NX']);
+    return { credits: 0, resetIn: FREE_WINDOW_MS };
+  }
+  return { credits, resetIn: resetAt ? resetAt - now : 0 };
 }
 
 async function getCredits(key) { return (await getCreditState(key)).credits; }
@@ -2425,6 +2433,7 @@ async function getCredits(key) { return (await getCreditState(key)).credits; }
 // Takes `cost` credits. Returns the new balance, or null if there are not enough.
 async function spendCredits(key, cost) {
   await getCreditState(key);
+  await redisCmd(['SET', creditResetKey(key), String(Date.now() + FREE_WINDOW_MS), 'NX']);   // window starts at the first message
   const left = Math.round(Number(await redisCmd(['INCRBYFLOAT', key, String(-cost)])) * 100) / 100;
   if (left < 0) {
     await redisCmd(['INCRBYFLOAT', key, String(cost)]);
@@ -2996,7 +3005,7 @@ async function handleChat(req, res) {
 
   // ---- 2b. Spend credits before calling the model (refunded if the model fails) ----
   // If the credits store is down, the reply is still allowed (fail open) and nothing is charged.
-  const cost = creditCost(mode);
+  const cost = creditCost(mode, contextChars(messages));
   let creditsLeft;
   let charged = false;
   let creditsResetIn = 0;
