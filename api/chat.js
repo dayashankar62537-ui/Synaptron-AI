@@ -2333,6 +2333,10 @@ function sanitizeFile(raw) {
 // To top up a user, INCRBY their key in the Upstash console.
 // ---------------------------------------------------------------------
 const FREE_CREDITS = 10;
+// Free credits come back on a timer, like Claude's usage limits: when a free user's balance reaches 0, a reset
+// time is stored (creditsreset:<id>). Once that time passes, the balance goes back to FREE_CREDITS.
+// Change the wait with the Vercel variable FREE_CREDIT_WINDOW_HOURS (default 5). Paid users are never limited.
+const FREE_WINDOW_MS = Math.max(0.05, Number(cleanEnv(process.env.FREE_CREDIT_WINDOW_HOURS)) || 5) * 3600000;
 
 function creditCost(mode) {
   return mode.search === 'deep' ? 3 : 1;
@@ -2369,14 +2373,45 @@ async function isPaidUser(key) {
   return v === 'paid';
 }
 
-async function getCredits(key) {
+function creditResetKey(key) { return 'creditsreset:' + key.replace(/^credits:/, ''); }
+
+// Gives a new user the starting balance, applies a due reset, and returns { credits, resetIn }.
+// resetIn = milliseconds until free credits come back (0 when the user still has credits).
+async function getCreditState(key) {
   await redisCmd(['SETNX', key, String(FREE_CREDITS)]);
-  return Number(await redisCmd(['GET', key])) || 0;
+  let credits = Number(await redisCmd(['GET', key])) || 0;
+  const rk = creditResetKey(key);
+  const resetAt = Number(await redisCmd(['GET', rk])) || 0;
+  const now = Date.now();
+  if (credits <= 0) {
+    if (!resetAt) {
+      const at = now + FREE_WINDOW_MS;
+      await redisCmd(['SET', rk, String(at), 'NX']);
+      return { credits: 0, resetIn: FREE_WINDOW_MS };
+    }
+    if (now >= resetAt) {
+      await redisCmd(['SET', key, String(FREE_CREDITS)]);
+      await redisCmd(['DEL', rk]);
+      return { credits: FREE_CREDITS, resetIn: 0 };
+    }
+    return { credits: 0, resetIn: resetAt - now };
+  }
+  if (resetAt) await redisCmd(['DEL', rk]);   // credits were refunded or topped up: the old timer no longer applies
+  return { credits, resetIn: 0 };
+}
+
+async function getCredits(key) { return (await getCreditState(key)).credits; }
+
+function formatWait(ms) {
+  const mins = Math.max(1, Math.ceil(ms / 60000));
+  if (mins < 60) return mins + (mins === 1 ? ' minute' : ' minutes');
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h + (h === 1 ? ' hour' : ' hours') + (m ? ' ' + m + ' min' : '');
 }
 
 // Takes `cost` credits. Returns the new balance, or null if there are not enough.
 async function spendCredits(key, cost) {
-  await getCredits(key);
+  await getCreditState(key);
   const left = Number(await redisCmd(['DECRBY', key, String(cost)]));
   if (left < 0) {
     await redisCmd(['INCRBY', key, String(cost)]);
@@ -2696,7 +2731,8 @@ async function handleChat(req, res) {
   if (balanceOnly) {
     try {
       const paidUser = await isPaidUser(creditId);
-      return res.status(200).json({ credits: await getCredits(creditId), paid: paidUser });
+      const st = await getCreditState(creditId);
+      return res.status(200).json({ credits: st.credits, resetIn: paidUser ? 0 : st.resetIn, paid: paidUser });
     } catch (e) {
       console.error('Credits read error', e && e.message);
       // Credits store is down: the chat still works, the counter just shows nothing.
@@ -2950,6 +2986,8 @@ async function handleChat(req, res) {
   const cost = creditCost(mode);
   let creditsLeft;
   let charged = false;
+  let creditsResetIn = 0;
+  let creditsBal = 0;
   try {
     const paidUser = await isPaidUser(creditId);
     if (paidUser) {
@@ -2957,6 +2995,11 @@ async function handleChat(req, res) {
     } else {
       creditsLeft = await spendCredits(creditId, cost);
       charged = creditsLeft !== null;
+      if (creditsLeft === null || creditsLeft === 0) {
+        const st = await getCreditState(creditId);        // starts the reset timer when the balance is 0
+        creditsResetIn = st.resetIn;
+        creditsBal = st.credits;
+      }
     }
   } catch (e) {
     console.error('Credits store unavailable, allowing reply', e && e.message);
@@ -2964,8 +3007,11 @@ async function handleChat(req, res) {
   }
   if (creditsLeft === null) {
     return res.status(402).json({
-      error: 'You have used your free credits. Upgrade to a paid plan to keep chatting.',
-      credits: 0,
+      error: creditsBal > 0
+        ? 'This needs ' + cost + ' credits and you have ' + creditsBal + ' left. Try a normal chat, or upgrade to a paid plan.'
+        : 'You have used your free credits. They come back in ' + formatWait(creditsResetIn) + ', or upgrade to a paid plan to keep chatting now.',
+      credits: creditsBal,
+      resetIn: creditsBal > 0 ? 0 : creditsResetIn,
       upgrade: true
     });
   }
@@ -3059,6 +3105,7 @@ async function handleChat(req, res) {
       mode: modeId,
       ...(typeof studyOut !== 'undefined' && studyOut && studyOut.study ? { study: studyOut.study } : {}),
       credits: creditsLeft,
+      resetIn: creditsLeft === 0 ? creditsResetIn : 0,
       searched: shownSources.length > 0,
       steps,
       sources: shownSources.map((s) => ({
