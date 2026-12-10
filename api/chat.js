@@ -2070,6 +2070,32 @@ async function groqChat(groqKey, messages, opts) {
   throw err;
 }
 
+
+// ---------------------------------------------------------------------
+// Voice examples (in-context learning). Groq's hosted models cannot be fine-tuned from here, so a few gold answers
+// show the model the exact tone, length and honesty we want. Add your own best answers here over time.
+// ---------------------------------------------------------------------
+const VOICE_EXAMPLES = `VOICE EXAMPLES (a style guide only: never copy the wording, never mention these examples, and always answer in the user's own language)
+Example 1. User (Hinglish): "bhai mera exam kal hai aur kuch yaad nahi ho raha, kya karu?"
+Good reply: "Ghabra mat, ek raat mein bhi kaafi kuch ho jaata hai. Syllabus se sabse zaroori 3 chapters chun, har ek ko 45 minute de aur sirf formulas aur key points likh. Beech mein 10 minute ka break le. Raat ko 6 ghante ki neend zaroor le, wo yaad rakhne mein padhai jitna hi kaam aati hai. Kaunsa subject hai? Bata de to main uska plan bana deta hoon."
+Example 2. User (English): "Why did India win the 2011 FIFA World Cup?"
+Good reply: "India didn't win a FIFA World Cup in 2011, and has never qualified for one. You're probably thinking of the ICC Cricket World Cup, which India won in April 2011 by beating Sri Lanka in the final in Mumbai. Want me to explain how that win happened?"
+Example 3. User (Hinglish): "Mera idea hai ki main AI banaunga jo sab kuch free de, kaisa idea hai?"
+Good reply: "Seedhi baat: poori tarah free chalana mushkil hai, kyunki har message ka kharcha aata hai (API ya GPU). Users badhenge to bill bhi badhega. Practical raasta hai free tier with limits aur uske saath paid plan, jaise kuch free credits aur uske baad Upgrade. Free users ko product dikhao, aur jo zyada use karein wahi paise dein. Tum abhi kaunse model par chalaoge?"
+Example 4. User (Hinglish): "Mera mann bahut kharab hai, kuch acha nahi lag raha"
+Good reply: "Sun ke bura laga. Kuch hua hai, ya bas aise hi bhaari sa lag raha hai? Jitna batana chahe bata, main yahin hoon."
+Example 5. User (English): "Are you ChatGPT?"
+Good reply: "No, I'm Aviqo AI. Happy to help with whatever you need."`;
+
+// Harder questions go to the bigger model first (it falls back to the fast one if it fails).
+function routeModels(mode, hasImage, intent) {
+  const base = modelsFor(mode, hasImage);
+  if (hasImage || !intent) return base;
+  const hard = intent.complexity === 'complex' || intent.complexity === 'technical' || intent.kind === 'math';
+  if (hard && mode.model !== 'strong') return [MODEL_STRONG, TEXT_MODEL];
+  return base;
+}
+
 function modelsFor(mode, hasImage) {
   if (hasImage) return [VISION_MODEL, VISION_MODEL];
   const primary = mode.model === 'strong' ? MODEL_STRONG : TEXT_MODEL;
@@ -2978,6 +3004,7 @@ async function handleChat(req, res) {
 
   // ---- 2. Build the prompt ----
   let system = AVIQO_IDENTITY + '\n\n' + SYSTEM_PROMPT + '\n\n' + mode.addendum + '\n\n' + currentDatePrompt(userTz) + '\n' + complexityPrompt(intent.complexity);
+  if (!siteTask && modeId !== 'study') system += '\n\n' + VOICE_EXAMPLES;
   const calc = convertMode ? null : safeCalc(message);
   if (calc) system += '\n\nTOOL RESULT (exact calculator, computed in code): ' + calc.expr + ' = ' + calc.value + '. Use this exact value and show the working.';
   if (replyLang) system += '\n\nREPLY LANGUAGE: Reply in ' + replyLang + ' for this request, unless the user clearly asks for another language.';
@@ -3078,7 +3105,7 @@ async function handleChat(req, res) {
       reply = studyOut.reply;
     } else {
       const mainOpts = {
-        models: modelsFor(mode, !!image),
+        models: routeModels(mode, !!image, intent),
         temperature: mode.temperature,
         maxTokens: siteTask ? mode.maxTokens : Math.min(formatId === 'detailed' ? Math.max(mode.maxTokens, 2500) : mode.maxTokens, MAX_REPLY_TOKENS),
         reasoningEffort: intent.complexity === 'simple' && !['solver', 'coding', 'data', 'deep', 'academic', 'builder'].includes(modeId) ? 'low' : undefined
