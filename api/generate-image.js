@@ -1,10 +1,10 @@
-// Aviqo AI - image generation through Cloudflare Workers AI (FLUX schnell).
+// Aviqo AI - image generation through Pollinations (gen.pollinations.ai).
 // Save as api/generate-image.js. The browser sends { prompt, aspect, user: { email } }
 // and gets back { image: "data:image/jpeg;base64,..." }. Keys stay on the server.
 //
 // Vercel Environment Variables (Production):
-//   CLOUDFLARE_API_TOKEN   - Cloudflare API token with Workers AI Edit permission
-//   CLOUDFLARE_ACCOUNT_ID  - 32-character Account ID from the Cloudflare dashboard
+//   POLLINATIONS_API_KEY - secret key (starts with sk_)
+//   POLLINATIONS_MODEL   - optional, default black-forest-labs/flux.1-schnell
 //   UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN - same store as chat (credits and plans)
 //
 // Plan rules:
@@ -24,22 +24,20 @@
 // Vercel default timeout is too short for an image model. Keep this above BUDGET_MS.
 export const config = { maxDuration: 60 };
 
-const MODEL = '@cf/black-forest-labs/flux-1-schnell';
+const MODEL = (process.env.POLLINATIONS_MODEL || '').trim() || 'black-forest-labs/flux.1-schnell';
 const MAX_PROMPT = 500;
 const TIMEOUT_MS = 30000;   // one provider attempt
 const BUDGET_MS = 50000;    // whole request, leaves room under maxDuration
 const IMAGE_COST = 2;
 const DAILY_IMAGE_LIMIT = 5;
 const FREE_CREDITS = 10;
-// Same usage window as api/chat.js: it starts with the first reply or image and lasts CREDIT_WINDOW_HOURS (default 5).
-const WINDOW_MS = Math.max(1, Number((process.env.CREDIT_WINDOW_HOURS || '').trim()) || 5) * 3600 * 1000;
 const JPEG_QUALITY = 90;    // sharp, ChatGPT-like quality at 1024 px; file stays far smaller than the raw PNG
 
 // Model capabilities. The provider documents only prompt and steps for FLUX.1 schnell, so the
 // width/height we send are requested per image and CHECKED against the image sharp decodes back.
 // A resolution level is enabled only when its scale is a number here (null = not supported).
 const MODEL_CAPS = {
-  label: 'FLUX.1 schnell',
+  label: MODEL,
   aspects: {
     '1:1': [1024, 1024],
     '16:9': [1344, 768],
@@ -102,36 +100,14 @@ async function isPaid(id) {
   return v === 'paid';
 }
 
-function resetKey(key) { return 'creset:' + key.replace(/^credits:/, ''); }
-
 async function getCredits(key) {
   await redisCmd(['SETNX', key, String(FREE_CREDITS)]);
-  const rk = resetKey(key);
-  const until = Number(await redisCmd(['GET', rk])) || 0;
-  if (until && until <= Date.now()) {
-    await redisCmd(['SET', key, String(FREE_CREDITS)]);
-    await redisCmd(['DEL', rk]);
-  }
-  let left = Number(await redisCmd(['GET', key])) || 0;
-  // Empty balance with no running window = an old account from before windows existed: fresh start.
-  if (left <= 0 && !(until && until > Date.now())) {
-    await redisCmd(['SET', key, String(FREE_CREDITS)]);
-    left = FREE_CREDITS;
-  }
-  return left;
-}
-
-async function resetInFor(key) {
-  try {
-    const until = Number(await redisCmd(['GET', resetKey(key)])) || 0;
-    return until ? Math.max(0, until - Date.now()) : 0;
-  } catch (e) { return 0; }
+  return Number(await redisCmd(['GET', key])) || 0;
 }
 
 // Returns the new balance, or null if there are not enough credits.
 async function spendCredits(key, cost) {
   await getCredits(key);
-  await redisCmd(['SET', resetKey(key), String(Date.now() + WINDOW_MS), 'NX']);
   const left = Number(await redisCmd(['DECRBY', key, String(cost)]));
   if (left < 0) {
     await redisCmd(['INCRBY', key, String(cost)]);
@@ -173,7 +149,7 @@ function pngSize(dataUrl) {
 // Returns { image, w, h } on success, or null if "sharp" is unavailable or decoding fails -
 // the caller then falls back to sending the original PNG so nothing breaks.
 async function compressImage(dataUrl) {
-  const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || ''));
+  const m = /^data:image\/(?:png|jpeg|webp);base64,(.+)$/.exec(String(dataUrl || ''));
   if (!m) return null;
   let sharp;
   try {
@@ -212,69 +188,47 @@ function capabilities() {
   };
 }
 
-// ---- Cloudflare call. Retries once on 429/5xx/network errors, never past the request budget. ----
-async function callCloudflare(token, accountId, prompt, size, deadline) {
-  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${MODEL}`;
-  const scrub = (text) => String(text || '').split(token).join('[hidden]').split(accountId).join('[account]');
+// ---- Pollinations call. Retries once on 429/5xx/network errors, never past the request budget. ----
+async function callPollinations(key, prompt, size, deadline) {
+  // A random seed gives a new image each time (the default seed is fixed).
+  const seed = Math.floor(Math.random() * 2147483647);
+  const params = new URLSearchParams({ model: MODEL, seed: String(seed) });
+  if (size) { params.set('width', String(size[0])); params.set('height', String(size[1])); }
+  const url = 'https://gen.pollinations.ai/image/' + encodeURIComponent(prompt) + '?' + params;
+  const scrub = (text) => String(text || '').split(key).join('[hidden]');
   let lastError = null;
 
   for (let attempt = 1; attempt <= 2; attempt++) {
     const left = deadline - Date.now();
     if (left < 4000) {
-      lastError = lastError || { status: 504, message: 'Image generation timed out. Please try again with a shorter description.' };
+      lastError = lastError || { status: 504, message: 'Image generation timed out. Please try again.' };
       break;
     }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.min(TIMEOUT_MS, left));
     try {
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify(size ? { prompt, steps: 4, width: size[0], height: size[1] } : { prompt, steps: 4 }),
-        signal: controller.signal
-      });
-      const type = r.headers.get('content-type') || '';
-
-      if (type.includes('application/json')) {
-        const data = await r.json().catch(() => null);
-        if (!r.ok || !data || !data.success) {
-          const cfMsg = data && Array.isArray(data.errors) && data.errors[0] && data.errors[0].message;
-          lastError = { status: r.status, message: scrub(cfMsg || ('Cloudflare returned HTTP ' + r.status)) };
-        } else {
-          const base64 = data.result && data.result.image;
-          if (!base64 || typeof base64 !== 'string') {
-            lastError = { status: 502, message: 'The image model returned no image. Please try again.' };
-          } else {
-            return { ok: true, image: 'data:image/png;base64,' + base64 };
-          }
-        }
-      } else if (r.ok) {
-        // Raw image bytes (some models return binary instead of JSON)
+      const r = await fetch(url, { headers: { 'Authorization': 'Bearer ' + key }, signal: controller.signal });
+      const type = (r.headers.get('content-type') || '').split(';')[0];
+      if (r.ok && type.startsWith('image/')) {
         const buf = Buffer.from(await r.arrayBuffer());
-        if (buf.length === 0) {
-          lastError = { status: 502, message: 'The image model returned an empty file. Please try again.' };
-        } else {
-          const mime = type.startsWith('image/') ? type : 'image/png';
-          return { ok: true, image: `data:${mime};base64,${buf.toString('base64')}` };
-        }
+        if (buf.length) return { ok: true, image: `data:${type};base64,${buf.toString('base64')}` };
+        lastError = { status: 502, message: 'The image model returned an empty file.' };
       } else {
-        const text = (await r.text().catch(() => '')).slice(0, 200);
-        lastError = { status: r.status, message: scrub('Cloudflare returned HTTP ' + r.status + (text ? ': ' + text : '')) };
+        const text = (await r.text().catch(() => '')).slice(0, 300);
+        lastError = { status: r.ok ? 502 : r.status, message: scrub('Pollinations HTTP ' + r.status + ': ' + text) };
       }
     } catch (err) {
       lastError = err && err.name === 'AbortError'
-        ? { status: 504, message: 'Image generation timed out. Please try again, or use a simpler description.' }
-        : { status: 503, message: 'Could not reach the image service. Please try again in a moment.' };
-      console.error('Image provider network error', scrub(err && err.name), scrub(err && err.message));
+        ? { status: 504, message: 'Image generation timed out. Please try again.' }
+        : { status: 503, message: 'Could not reach the image service. Please try again.' };
     } finally {
       clearTimeout(timer);
     }
-
-    const retryable = lastError && (lastError.status === 429 || lastError.status >= 500);
+    const retryable = lastError.status === 429 || lastError.status >= 500;
     if (!retryable || attempt === 2) break;
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
-  return { ok: false, status: lastError ? lastError.status : 502, message: lastError ? lastError.message : 'Image generation failed.' };
+  return { ok: false, status: lastError.status, message: lastError.message };
 }
 
 // ---- Request handling. `state` records a charge so it can be refunded on any failure. ----
@@ -284,26 +238,12 @@ async function handleImage(req, res, state) {
   if (req.method === 'GET') return res.status(200).json(capabilities());
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const token = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
-  const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
-  if (!token || !accountId) {
-    console.error('Image not configured', JSON.stringify({ hasToken: !!token, hasAccountId: !!accountId }));
+  const key = (process.env.POLLINATIONS_API_KEY || '').trim();
+  if (!key.startsWith('sk_')) {
+    console.error('Image not configured: POLLINATIONS_API_KEY missing or not an sk_ key');
     return res.status(500).json({
-      error: 'Image generation is not configured yet. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Vercel.',
+      error: 'Image generation is not configured. Add POLLINATIONS_API_KEY (sk_...) in Vercel and redeploy.',
       code: 'not_configured'
-    });
-  }
-  // The account ID is 32 hex characters. A pasted command or a token here breaks the URL and leaks the secret.
-  if (!/^[a-f0-9]{32}$/i.test(accountId)) {
-    console.error('CLOUDFLARE_ACCOUNT_ID has the wrong format');
-    return res.status(500).json({
-      error: 'Image setup error: CLOUDFLARE_ACCOUNT_ID must contain only the 32-character Account ID from the Cloudflare dashboard.'
-    });
-  }
-  if (/\s/.test(token) || token.length < 20) {
-    console.error('CLOUDFLARE_API_TOKEN has the wrong format');
-    return res.status(500).json({
-      error: 'Image setup error: CLOUDFLARE_API_TOKEN must contain only the API token value.'
     });
   }
 
@@ -355,7 +295,6 @@ async function handleImage(req, res, state) {
         return res.status(402).json({
           error: 'You do not have enough credits for an image (it costs 2). Upgrade to a paid plan to keep creating.',
           credits: 0,
-          resetIn: await resetInFor(who.key),
           upgrade: true
         });
       }
@@ -368,17 +307,17 @@ async function handleImage(req, res, state) {
 
   // ---- Generate ----
   const deadline = Date.now() + BUDGET_MS;
-  let result = await callCloudflare(token, accountId, prompt, size, deadline);
+  let result = await callPollinations(key, prompt, size, deadline);
   let fellBack = false;
   // If the model rejects or fails with a requested size, retry once with its default size. The response says so.
-  if (!result.ok && size && result.status !== 429) {
-    result = await callCloudflare(token, accountId, prompt, null, deadline);
+  if (!result.ok && size && result.status === 400) {
+    result = await callPollinations(key, prompt, null, deadline);
     fellBack = true;
   }
 
   if (!result.ok) {
     if (state.charged) { await refundCredits(state.key, IMAGE_COST); state.charged = false; }
-    // The provider error is logged in full (token and account ID already removed) so it can be read in Vercel logs.
+    // The provider error is logged in full (key already removed) so it can be read in Vercel logs.
     console.error('Image provider failed', JSON.stringify({ providerStatus: result.status, message: result.message, model: MODEL, sizeRequested: !!size, fellBack, promptChars: prompt.length }));
     const status = result.status === 429 ? 429 : (result.status === 504 ? 504 : 502);
     const code = result.status === 429 ? 'rate_limited' : (result.status === 504 ? 'timeout' : 'provider_error');
