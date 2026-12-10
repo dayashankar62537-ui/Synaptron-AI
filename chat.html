@@ -6274,9 +6274,9 @@
 
   // ---- like / dislike: save to the server, and show a short confirmation ----
   function ccSendFeedback(rating, text, comment){
-    var payload = { rating: rating, reply: String(text).slice(0, 1500) };
+    var payload = { action: 'feedback', rating: rating, reply: String(text).slice(0, 1500) };
     if(comment) payload.comment = String(comment).slice(0, 1000);
-    return fetch('/api/feedback', {
+    return fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
