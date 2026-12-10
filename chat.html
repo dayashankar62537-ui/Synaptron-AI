@@ -6273,11 +6273,13 @@
   })();
 
   // ---- like / dislike: save to the server, and show a short confirmation ----
-  function ccSendFeedback(rating, text){
+  function ccSendFeedback(rating, text, comment){
+    var payload = { rating: rating, reply: String(text).slice(0, 1500) };
+    if(comment) payload.comment = String(comment).slice(0, 1000);
     return fetch('/api/feedback', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rating: rating, reply: String(text).slice(0, 1500) })
+      body: JSON.stringify(payload)
     }).then(function(r){
       if(!r.ok) throw new Error('feedback ' + r.status);
       return r.json();
@@ -6399,6 +6401,44 @@
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeShare(); });
   window.addEventListener('resize', closeShare);
 
+  // ---- feedback dialog: opens when a user taps like or dislike; the rating is saved on Submit ----
+  var ccFbDlg = null;
+  function ccCloseFeedback(){ if(ccFbDlg){ ccFbDlg.remove(); ccFbDlg = null; } }
+  function ccAskFeedback(kind, onSubmit, onCancel){
+    ccCloseFeedback();
+    var good = kind === 'up';
+    var ov = document.createElement('div');
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', good ? 'Give positive feedback' : 'Give negative feedback');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45);';
+    var box = document.createElement('div');
+    box.style.cssText = 'width:min(440px,100%);max-height:92vh;overflow:auto;border-radius:20px;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);box-shadow:0 20px 60px rgba(0,0,0,.3);font:15px Inter,sans-serif;';
+    box.innerHTML =
+      '<div style="padding:22px 24px 16px;font-size:22px;font-weight:600;border-bottom:1px solid var(--border,#e5e5e5);">' + (good ? 'Give positive feedback' : 'Give negative feedback') + '</div>' +
+      '<div style="padding:20px 24px 24px;">' +
+        '<label for="ccFbText" style="display:block;font-weight:600;margin-bottom:10px;">Please provide details: (optional)</label>' +
+        '<textarea id="ccFbText" rows="4" maxlength="1000" placeholder="' + (good ? 'What was satisfying about this response?' : 'What was the issue with this response? How could it be better?') + '" ' +
+          'style="width:100%;box-sizing:border-box;resize:vertical;padding:12px;border-radius:12px;border:1px solid var(--border,#ccc);background:var(--surface-2,#f4f4f4);color:inherit;font:inherit;outline:none;"></textarea>' +
+        '<p style="font-style:italic;font-size:13px;line-height:1.5;color:var(--muted,#666);margin:14px 0 18px;">Submitting this will send this response and your note to Aviqo AI to help improve future answers.</p>' +
+        '<button type="button" id="ccFbSubmit" style="display:block;width:100%;height:44px;border:0;border-radius:12px;background:var(--text,#111);color:var(--bg,#fff);font:inherit;font-weight:600;cursor:pointer;">Submit</button>' +
+        '<button type="button" id="ccFbCancel" style="display:block;width:100%;height:44px;margin-top:10px;border:0;border-radius:12px;background:var(--surface-2,#f1f1f1);color:inherit;font:inherit;cursor:pointer;">Cancel</button>' +
+      '</div>';
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    ccFbDlg = ov;
+    var ta = box.querySelector('#ccFbText');
+    ta.addEventListener('focus', function(){ ta.style.borderColor = '#3b6fe0'; });
+    ta.addEventListener('blur', function(){ ta.style.borderColor = ''; });
+    setTimeout(function(){ ta.focus(); }, 30);
+    var finished = false;
+    function cancel(){ if(finished) return; finished = true; ccCloseFeedback(); document.removeEventListener('keydown', onKey, true); if(onCancel) onCancel(); }
+    function submit(){ if(finished) return; finished = true; var v = ta.value.trim(); ccCloseFeedback(); document.removeEventListener('keydown', onKey, true); onSubmit(v); }
+    function onKey(e){ if(e.key === 'Escape'){ e.stopPropagation(); cancel(); } }
+    document.addEventListener('keydown', onKey, true);
+    box.querySelector('#ccFbSubmit').addEventListener('click', submit);
+    box.querySelector('#ccFbCancel').addEventListener('click', cancel);
+    ov.addEventListener('mousedown', function(e){ if(e.target === ov) cancel(); });
+  }
+
   chatBody.addEventListener('click', function(e){
     var btn = e.target.closest('.cc-act');
     if(!btn) return;
@@ -6418,14 +6458,19 @@
       });
       if(window.ccSetFeedback) window.ccSetFeedback(msg, value);
       if(value){
-        // save the rating on the server; if it fails, put the button back and say so
-        ccSendFeedback(value, text).then(function(){
-          ccToast('Thanks for your feedback!');
-        }).catch(function(){
+        // ask for optional details first; the rating is saved on Submit, and undone on Cancel
+        var undo = function(){
           bar.querySelectorAll('.cc-act[data-a="up"], .cc-act[data-a="down"]').forEach(function(b){ b.classList.remove('on'); });
           if(window.ccSetFeedback) window.ccSetFeedback(msg, null);
-          ccToast('Could not save your feedback. Please try again.');
-        });
+        };
+        ccAskFeedback(value, function(comment){
+          ccSendFeedback(value, text, comment).then(function(){
+            ccToast('Thanks for your feedback!');
+          }).catch(function(){
+            undo();
+            ccToast('Could not save your feedback. Please try again.');
+          });
+        }, undo);
       }
     } else if(a === 'speak'){
       if(!('speechSynthesis' in window)) return;
