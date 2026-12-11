@@ -215,6 +215,35 @@
   .flogo a:hover{filter:drop-shadow(0 0 22px rgba(255,255,255,.5));transform:translateY(-3px);}
   .flogo a:focus-visible{outline:2px solid #fff;outline-offset:4px;}
 </style>
+<meta name="description" content="Learn what Aviqo AI can do today and what is coming next: chat, image generation, video, websites, apps, study help and a personal assistant in one workspace.">
+<meta name="robots" content="index, follow">
+<style>
+/* ===== Aviqo visual upgrade ===== */
+:root{--a1:#4da3ff;--a2:#ff4fa3;--a3:#3ddc84;--a4:#ffd23f;}
+#prog{position:fixed;top:0;left:0;height:3px;width:0;z-index:50;background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3),var(--a4));}
+h1{background:linear-gradient(100deg,#fff 20%,#9fd0ff 55%,#ff9bd0 85%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+.lead{font-size:clamp(17px,2.1vw,20px);}
+.back{padding:8px 16px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(255,255,255,.05);backdrop-filter:blur(8px);}
+.sec h2{display:flex;align-items:center;gap:12px;font-size:24px;}
+.sec:not(.wide) h2::before{content:'';width:5px;height:24px;border-radius:4px;background:linear-gradient(var(--a1),var(--a2));}
+.tw{border:1px solid rgba(255,255,255,.14);border-radius:22px;background:rgba(10,10,16,.66);backdrop-filter:blur(14px);box-shadow:0 24px 60px -30px rgba(77,163,255,.45);}
+table{border-collapse:separate;border-spacing:0;}
+th{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#a9b4c8;background:rgba(255,255,255,.04);}
+tbody tr{transition:background .2s;}
+tbody tr:hover td{background:rgba(255,255,255,.045);}
+tbody tr:last-child td{border-bottom:none;}
+th:first-child,td:first-child{background:#0b0b11;}
+.st{padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);font-size:13.5px;}
+.st.live{border-color:rgba(61,220,132,.55);background:rgba(61,220,132,.12);color:#9cf5c4;}
+.st.live::before{background:var(--a3);border-color:var(--a3);}
+.bc2 .bc{transition:transform .25s,box-shadow .25s,border-color .25s;}
+.bc2 .bc:hover{transform:translateY(-7px);border-color:var(--c);box-shadow:0 20px 44px -18px var(--c);}
+.btn{padding:15px 30px;}
+.btn-primary{background:linear-gradient(100deg,var(--a1),var(--a2));color:#fff;box-shadow:0 12px 32px -12px var(--a2);}
+.btn-primary:hover{box-shadow:0 18px 40px -12px var(--a2);}
+.btn-ghost{backdrop-filter:blur(8px);}
+@media (prefers-reduced-motion:reduce){.bc2 .bc,.btn{transition:none;}}
+</style>
 </head>
 <body>
 <main>
@@ -623,6 +652,12 @@
 
 <script>
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){document.querySelectorAll('video').forEach(function(v){v.removeAttribute('autoplay');v.pause();});}
+</script>
+<div id="prog" aria-hidden="true"></div>
+<script>
+(function(){var p=document.getElementById('prog');if(!p)return;
+function u(){var h=document.documentElement.scrollHeight-innerHeight;p.style.width=(h>0?Math.min(100,scrollY/h*100):0)+'%';}
+addEventListener('scroll',u,{passive:true});addEventListener('resize',u);u();})();
 </script>
 </body>
 </html>
