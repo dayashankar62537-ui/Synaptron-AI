@@ -1501,7 +1501,7 @@ const TEXT_MODEL = 'openai/gpt-oss-20b';
 // Vision-capable model — used automatically when the user attaches a photo.
 // Check https://console.groq.com/docs/models for the current vision model
 // name if this one is ever retired.
-const VISION_MODEL = 'qwen/qwen3.6-27b';
+const VISION_MODEL = 'qwen/qwen3.8-27b';
 
 const MAX_SITE_MESSAGE_CHARS = 60000; // Website Builder sends the spec / current site HTML
 const MAX_MESSAGE_CHARS = 4000;      // max length of the current user message
@@ -2044,6 +2044,8 @@ async function groqChat(groqKey, messages, opts) {
   const models = opts.models;
   let lastStatus = null;
   let lastData = null;
+  let maxTokens = opts.maxTokens;
+  let effort = opts.reasoningEffort;
 
   for (let i = 0; i < models.length; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, 1500 * i));
@@ -2057,9 +2059,9 @@ async function groqChat(groqKey, messages, opts) {
           model: models[i],
           messages,
           temperature: opts.temperature,
-          max_tokens: opts.maxTokens,
+          max_tokens: maxTokens,
           // gpt-oss models think before answering. Simple questions use low effort so replies start in about a second.
-          ...(opts.reasoningEffort && /gpt-oss/.test(models[i]) ? { reasoning_effort: opts.reasoningEffort } : {})
+          ...(effort && /gpt-oss/.test(models[i]) ? { reasoning_effort: effort } : {})
         })
       }, opts.timeoutMs || 55000);
       d = await r.json().catch(() => null);
@@ -2075,7 +2077,11 @@ async function groqChat(groqKey, messages, opts) {
     }
     lastStatus = r.status;
     lastData = d;
-    console.error('Groq failed', models[i], r.status);
+    console.error('Groq failed', models[i], r.status, d && d.error && d.error.message);
+    // Request too big for the per-minute token limit: ask for a shorter reply next time.
+    if ((r.status === 413 || r.status === 429) && maxTokens) maxTokens = Math.min(maxTokens, Math.max(1000, Math.floor(maxTokens / 2)));
+    // Empty reply: thinking used up the tokens, so think less on the retry.
+    if (r.ok) effort = 'low';
     if (r.status === 401 || r.status === 403) break;
   }
 
@@ -2114,7 +2120,7 @@ function routeModels(mode, hasImage, intent) {
 function modelsFor(mode, hasImage) {
   if (hasImage) return [VISION_MODEL, VISION_MODEL];
   const primary = mode.model === 'strong' ? MODEL_STRONG : TEXT_MODEL;
-  return primary === TEXT_MODEL ? [TEXT_MODEL, TEXT_MODEL] : [primary, TEXT_MODEL];
+  return primary === TEXT_MODEL ? [TEXT_MODEL, MODEL_STRONG] : [primary, TEXT_MODEL];
 }
 
 // ---------------------------------------------------------------------
