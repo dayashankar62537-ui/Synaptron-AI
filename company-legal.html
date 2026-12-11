@@ -133,6 +133,8 @@
   .kv > div:last-child{border-bottom:none;}
   .kv dt{font-family:'JetBrains Mono'; font-size:11.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted-2);}
   .kv dd{font-size:15px; font-weight:500; color:var(--text); word-break:break-word;}
+  .held{display:inline-flex; align-items:center; gap:6px; padding:3px 12px 3px 8px; border-radius:999px; border:1px solid var(--border-hi); font-size:13.5px; font-weight:600;}
+  .kv .note{color:var(--muted); font-size:13.5px; font-weight:400; margin-left:8px;}
   .kv dd a{border-bottom:1px solid var(--border-hi);}
   .ph{display:inline-block; font-size:12.5px; font-weight:500; color:var(--muted); padding:2px 10px; border:1px dashed var(--border-hi); border-radius:99px; background:var(--bg);}
 
@@ -345,6 +347,21 @@
       <li>Content that infringes privacy or intellectual property rights</li>
       <li>Fully automated decisions with legal or health impact, without human review</li>
     </ul>
+    <h3 style="margin-top:34px;">Our usage rules in detail</h3>
+    <p style="margin-bottom:16px;">These rules apply to everything you do with Aviqo AI, including text, images, video, code, websites and files. They follow the same kind of standards leading AI companies use.</p>
+    <div class="grid3">
+      <div class="cell"><h3>Child safety</h3><p>No sexual or exploitative content involving minors, no grooming, and no content that puts a child at risk.</p></div>
+      <div class="cell"><h3>Weapons &amp; dangerous materials</h3><p>No help to make, buy or use weapons, explosives, or chemical, biological or nuclear threats.</p></div>
+      <div class="cell"><h3>Cyber security</h3><p>No malware, ransomware, exploits or tools made to break into systems you do not own or have permission to test.</p></div>
+      <div class="cell"><h3>Violence &amp; self-harm</h3><p>No content that encourages violence, terrorism or self-harm. If you are in danger, contact local emergency services.</p></div>
+      <div class="cell"><h3>Privacy &amp; surveillance</h3><p>No stalking, doxxing, tracking people without consent, or collecting personal data unlawfully.</p></div>
+      <div class="cell"><h3>Honesty &amp; elections</h3><p>No fake reviews, scams, impersonation, voter manipulation or coordinated disinformation.</p></div>
+      <div class="cell"><h3>Hate &amp; harassment</h3><p>No content that attacks people because of who they are, or that threatens, bullies or intimidates.</p></div>
+      <div class="cell"><h3>Intellectual property</h3><p>Do not copy or distribute work you have no right to use, and do not claim other people&rsquo;s work as yours.</p></div>
+      <div class="cell"><h3>High-stakes decisions</h3><p>Medical, legal, financial, hiring or safety decisions must have a qualified human review. AI output is never the final word.</p></div>
+    </div>
+    <h3 style="margin-top:30px;">Enforcement</h3>
+    <p>If we find a breach, we may warn you, remove content, limit features, or suspend or close your account, depending on how serious it is. We may report illegal activity to the authorities where the law requires. You can appeal a decision by writing to us.</p>
     <p class="closing">To report a safety or ethics concern, write to <a class="lnk" data-href="email" href="mailto:hello@aviqoai.com"><span data-f="email">hello@aviqoai.com</span></a> or use the <a class="lnk" href="#grievance">Grievance Officer</a> details below.</p>
   </section>
 
@@ -352,20 +369,15 @@
   <section class="sec rv" id="corporate-details">
     <div class="sec-head">
       <div class="sec-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11M2 21h20M8 8h2M8 12h2M8 16h2"/></svg></div>
-      <div><span class="sec-num">04 / CORPORATE</span><h2>Corporate Details &amp; CIN</h2><p class="sec-lede">Official information about the company that operates Aviqo AI, provided for transparency and legal verification.</p></div>
+      <div><span class="sec-num">04 / CORPORATE</span><h2>Corporate Details &amp; CIN</h2><p class="sec-lede">The company that operates Aviqo AI holds the registration documents below. For privacy and security, we do not publish the document numbers, addresses or personal details.</p></div>
     </div>
     <dl class="kv">
-      <div><dt>Registered name</dt><dd data-f="legalName"></dd></div>
+      <div><dt>Company registration (CIN)</dt><dd><span class="held"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>Held</span> <span class="note">Number not published</span></dd></div>
       <div><dt>Brand / product</dt><dd data-f="brand"></dd></div>
-      <div><dt>CIN</dt><dd data-f="cin"></dd></div>
-      <div><dt>Date of incorporation</dt><dd data-f="incorporated"></dd></div>
-      <div><dt>Registered office</dt><dd data-f="registeredAddress"></dd></div>
-      <div><dt>GSTIN</dt><dd data-f="gstin"></dd></div>
-      <div><dt>Founder &amp; CEO</dt><dd data-f="founder"></dd></div>
       <div><dt>Official email</dt><dd><a data-href="email" href="mailto:hello@aviqoai.com"><span data-f="email"></span></a></dd></div>
       <div><dt>Phone</dt><dd><a data-href="phone" href="tel:+918146966781"><span data-f="phone"></span></a></dd></div>
     </dl>
-    <p class="fine">You can verify a company&rsquo;s registration on the Ministry of Corporate Affairs (MCA) portal using its CIN.</p>
+    <p class="fine">Regulators, banks and verified business partners can request verification through the official contact details above.</p>
   </section>
 
   <!-- 05 STARTUP INDIA -->
@@ -379,9 +391,7 @@
       <div><b>Recognised by DPIIT under the Startup India initiative</b><span>Department for Promotion of Industry and Internal Trade, Ministry of Commerce &amp; Industry, Government of India</span></div>
     </div>
     <dl class="kv">
-      <div><dt>Recognised entity</dt><dd data-f="legalName"></dd></div>
-      <div><dt>DPIIT certificate no.</dt><dd data-f="dpiitNumber"></dd></div>
-      <div><dt>Date of recognition</dt><dd data-f="dpiitDate"></dd></div>
+      <div><dt>DPIIT recognition certificate</dt><dd><span class="held"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>Held</span> <span class="note">Number and date not published</span></dd></div>
       <div><dt>Programme</dt><dd>Startup India (Government of India)</dd></div>
     </dl>
     <p class="fine">DPIIT recognition does not constitute a government endorsement of our products or services. Any benefits or tax exemptions are subject to eligibility and the law in force from time to time.</p>
