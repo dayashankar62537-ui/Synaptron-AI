@@ -6861,5 +6861,35 @@ var ART=[
   ['ccProjectsLink','ccPluginsLink'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('click',close); });
 })();
 </script>
+<!-- Scroll to latest message button -->
+<style>
+  #toLatest{position:absolute;left:50%;transform:translateX(-50%);z-index:5;width:36px;height:36px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;background:#fff;color:#111;
+    border:1px solid rgba(0,0,0,.15);box-shadow:0 2px 8px rgba(0,0,0,.18);}
+  #toLatest[hidden]{display:none;}
+</style>
+<script>
+(function(){
+  var box = document.getElementById('chatBody');
+  if(!box) return;
+  var btn = document.createElement('button');
+  btn.id = 'toLatest'; btn.type = 'button'; btn.hidden = true;
+  btn.setAttribute('aria-label', 'Scroll to latest message');
+  btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+  var wrap = box.parentElement;
+  if(getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
+  wrap.appendChild(btn);
+  function update(){
+    var away = box.scrollHeight - box.scrollTop - box.clientHeight > 120;
+    btn.hidden = !away || !box.offsetHeight;
+    if(!btn.hidden) btn.style.top = (box.offsetTop + box.offsetHeight - 48) + 'px';
+  }
+  btn.addEventListener('click', function(){ box.scrollTo({top: box.scrollHeight, behavior: 'smooth'}); });
+  box.addEventListener('scroll', update);
+  window.addEventListener('resize', update);
+  new MutationObserver(update).observe(box, {childList: true, subtree: true, characterData: true, attributes: true});
+  update();
+})();
+</script>
 </body>
 </html>
