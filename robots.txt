@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://synaptron-ai.vercel.app/sitemap.xml
+Sitemap: https://www.aviqoai.com/sitemap.xml
