@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="robots" content="index, follow">
 <meta name="description" content="Aviqo AI is an all-in-one AI chatbot for study, research, coding and file analysis.">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>Aviqo AI — The All-In-One Super AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2115,6 +2115,24 @@
 <meta name="theme-color" content="#000000">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
+<style id="avSmooth">
+/* ===== Mobile smoothness ===== */
+html{-webkit-tap-highlight-color:transparent;}
+.cc .chat-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-behavior:auto;}
+.cc button,.cc a,.cc [role=button],.cc textarea{touch-action:manipulation;}
+@media (max-width:820px),(pointer:coarse){
+  .cc .chat-body{will-change:scroll-position;}
+  .cc .msg{content-visibility:auto;contain-intrinsic-size:auto 110px;}
+  .cc .cc-side{will-change:transform;transition:transform .28s cubic-bezier(.2,.8,.2,1);}
+  .cc-app.side-open .cc-side{box-shadow:none;border-right:1px solid var(--border);}
+  .cc .up-ov,.cc-scrim,header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+  .cc-app.side-open .cc-scrim{transition:opacity .25s ease;}
+  .cc .msg .bubble,.cc .cc-composer{box-shadow:none;}
+  .cc .bubble img,.cc .img-skel{content-visibility:auto;}
+  #toLatest{will-change:transform;}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;}}
+</style>
 </head>
 <body class="cc">
 <div id="imgLb" class="img-lb" hidden role="dialog" aria-modal="true" aria-label="Image preview">
@@ -6884,15 +6902,21 @@ var ART=[
   var wrap = box.parentElement;
   if(getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
   wrap.appendChild(btn);
+  var raf = 0;
   function update(){
-    var away = box.scrollHeight - box.scrollTop - box.clientHeight > 120;
-    btn.hidden = !away || !box.offsetHeight;
-    if(!btn.hidden) btn.style.top = (box.offsetTop + box.offsetHeight - 48) + 'px';
+    if(raf) return;
+    raf = requestAnimationFrame(function(){
+      raf = 0;
+      var away = box.scrollHeight - box.scrollTop - box.clientHeight > 120;
+      var vis = away && box.offsetHeight > 0;
+      if(btn.hidden === vis) btn.hidden = !vis;
+      if(vis) btn.style.top = (box.offsetTop + box.offsetHeight - 48) + 'px';
+    });
   }
   btn.addEventListener('click', function(){ box.scrollTo({top: box.scrollHeight, behavior: 'smooth'}); });
-  box.addEventListener('scroll', update);
-  window.addEventListener('resize', update);
-  new MutationObserver(update).observe(box, {childList: true, subtree: true, characterData: true, attributes: true});
+  box.addEventListener('scroll', update, {passive:true});
+  window.addEventListener('resize', update, {passive:true});
+  new MutationObserver(update).observe(box, {childList: true});
   update();
 })();
 </script>
