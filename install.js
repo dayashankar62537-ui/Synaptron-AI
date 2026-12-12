@@ -3,9 +3,9 @@
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
   var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   if (standalone) return;
-  var KEY = 'aviqo_install_hide', evt = window.__avEvt || null, shown = false, waiters = [];
-  function hidden() { if (/[?&]installtest=1/.test(location.search)) return false; try { return Date.now() < Number(localStorage.getItem(KEY) || 0); } catch (e) { return false; } }
-  function hideFor(days) { try { localStorage.setItem(KEY, String(Date.now() + days * 864e5)); } catch (e) {} }
+  var KEY = 'aviqo_installed', evt = window.__avEvt || null, shown = false, waiters = [];
+  function hidden() { if (/[?&]installtest=1/.test(location.search)) return false; try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  function markInstalled() { try { localStorage.setItem(KEY, '1'); } catch (e) {} }
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var css = document.createElement('style');
   css.textContent =
@@ -40,11 +40,11 @@
       '<div class="a"><button class="go">Install</button><button class="no">Not now</button></div>' +
       '<div class="ios"></div>';
     document.body.appendChild(d);
-    d.querySelector('.x').onclick = d.querySelector('.no').onclick = function () { d.classList.remove('on'); hideFor(7); };
+    d.querySelector('.x').onclick = d.querySelector('.no').onclick = function () { d.classList.remove('on'); };
     d.querySelector('.go').onclick = function () {
       var run = function () {
         evt.prompt();
-        evt.userChoice.then(function (c) { d.classList.remove('on'); if (c.outcome !== 'accepted') hideFor(3); evt = null; window.__avEvt = null; });
+        evt.userChoice.then(function (c) { d.classList.remove('on'); if (c.outcome === 'accepted') markInstalled(); evt = null; window.__avEvt = null; });
       };
       var chromium = !ios && /chrome|chromium|edg|samsungbrowser/i.test(ua) && !/firefox/i.test(ua);
       if (evt) { run(); }
@@ -64,7 +64,13 @@
     var d = build(); setTimeout(function () { d.classList.add('on'); }, 60);
   }
   addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); evt = e; window.__avEvt = e; });
-  addEventListener('appinstalled', function () { var d = document.getElementById('avInstall'); if (d) d.classList.remove('on'); hideFor(3650); });
+  addEventListener('appinstalled', function () { var d = document.getElementById('avInstall'); if (d) d.classList.remove('on'); markInstalled(); });
   // Show the popup straight away; the button explains the steps if the browser has no one-tap install.
-  if (document.body) setTimeout(show, 250); else addEventListener('DOMContentLoaded', function () { setTimeout(show, 250); });
+  function go() { setTimeout(show, 250); }
+  function start() {
+    if (navigator.getInstalledRelatedApps) {
+      navigator.getInstalledRelatedApps().then(function (a) { if (a && a.length) markInstalled(); else go(); }, go);
+    } else go();
+  }
+  if (document.body) start(); else addEventListener('DOMContentLoaded', start);
 })();
