@@ -1,8 +1,0 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.aviqoai.app",
-        "sha256_cert_fingerprints": ["3B:51:61:8E:9E:23:35:41:D3:35:03:0D:FC:8E:D3:70:88:94:74:18:32:AA:6A:82:E2:9A:BC:BD:BE:6F:80:4A"]
-      }
-    }]
