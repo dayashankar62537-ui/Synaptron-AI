@@ -27,6 +27,10 @@
   var ua = navigator.userAgent;
   function helpText() {
     var b = function (t) { return '<b style="display:inline">' + t + '</b>'; };
+    if (/android/i.test(ua) && !/firefox/i.test(ua)) {
+      var u = 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
+      return 'This window cannot install apps (it is an in-app browser). Open Aviqo AI in Chrome, then tap Install.<a href="' + u + '" style="display:block;margin-top:10px;padding:11px;border-radius:12px;background:#0a0a0f;color:#fff;text-align:center;font-weight:600;text-decoration:none;">Open in Chrome</a>';
+    }
     if (ios) return 'In Safari, tap ' + b('Share') + ', then ' + b('Add to Home Screen') + '.';
     if (/firefox/i.test(ua) && /android/i.test(ua)) return 'Tap the browser menu, then ' + b('Install') + '.';
     if (/firefox/i.test(ua)) return 'Firefox on computers cannot install web apps. Open this page in Chrome or Edge, then press Install.';
