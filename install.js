@@ -3,7 +3,7 @@
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
   var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   if (standalone) return;
-  var KEY = 'aviqo_install_hide', evt = null, shown = false;
+  var KEY = 'aviqo_install_hide', evt = window.__avEvt || null, shown = false, waiters = [];
   function hidden() { if (/[?&]installtest=1/.test(location.search)) return false; try { return Date.now() < Number(localStorage.getItem(KEY) || 0); } catch (e) { return false; } }
   function hideFor(days) { try { localStorage.setItem(KEY, String(Date.now() + days * 864e5)); } catch (e) {} }
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -31,7 +31,7 @@
     if (/firefox/i.test(ua) && /android/i.test(ua)) return 'Tap the browser menu, then ' + b('Install') + '.';
     if (/firefox/i.test(ua)) return 'Firefox on computers cannot install web apps. Open this page in Chrome or Edge, then press Install.';
     if (/safari/i.test(ua) && !/chrome|chromium|edg/i.test(ua)) return 'In Safari, open the ' + b('File') + ' menu and choose ' + b('Add to Dock') + '.';
-    return 'Click the install icon at the right end of the address bar, or open the browser menu and choose ' + b('Install Aviqo AI') + '.';
+    return 'Click the install icon at the right end of the address bar, or open the browser menu and choose ' + b('Install Aviqo AI') + '. If you already installed it, open it from your Start menu, desktop or home screen.';
   }
   function build() {
     var d = document.createElement('div');
@@ -42,9 +42,19 @@
     document.body.appendChild(d);
     d.querySelector('.x').onclick = d.querySelector('.no').onclick = function () { d.classList.remove('on'); hideFor(7); };
     d.querySelector('.go').onclick = function () {
-      if (evt) {
+      var run = function () {
         evt.prompt();
-        evt.userChoice.then(function (c) { d.classList.remove('on'); if (c.outcome !== 'accepted') hideFor(3); evt = null; });
+        evt.userChoice.then(function (c) { d.classList.remove('on'); if (c.outcome !== 'accepted') hideFor(3); evt = null; window.__avEvt = null; });
+      };
+      var chromium = !ios && /chrome|chromium|edg|samsungbrowser/i.test(ua) && !/firefox/i.test(ua);
+      if (evt) { run(); }
+      else if (chromium && !d.dataset.waited) {
+        d.dataset.waited = '1';
+        var go = d.querySelector('.go'); go.textContent = 'Preparing...';
+        var t0 = Date.now(), iv = setInterval(function () {
+          if (evt) { clearInterval(iv); go.textContent = 'Install'; run(); }
+          else if (Date.now() - t0 > 2500) { clearInterval(iv); go.textContent = 'Install'; d.querySelector('.ios').innerHTML = helpText(); d.classList.add('help'); }
+        }, 120);
       } else { d.querySelector('.ios').innerHTML = helpText(); d.classList.add('help'); }
     };
     return d;
@@ -53,7 +63,8 @@
     if (shown || hidden()) return; shown = true;
     var d = build(); setTimeout(function () { d.classList.add('on'); }, 60);
   }
-  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); evt = e; setTimeout(show, 3500); });
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); evt = e; window.__avEvt = e; });
   addEventListener('appinstalled', function () { var d = document.getElementById('avInstall'); if (d) d.classList.remove('on'); hideFor(3650); });
-  setTimeout(show, 4000); // always show the popup; the button explains the steps if the browser has no one-tap install
+  // Show the popup straight away; the button explains the steps if the browser has no one-tap install.
+  if (document.body) setTimeout(show, 250); else addEventListener('DOMContentLoaded', function () { setTimeout(show, 250); });
 })();
