@@ -3241,7 +3241,7 @@ async function handleChat(req, res) {
 
 // Safety wrapper: any unexpected crash returns a readable JSON error instead of a raw server failure.
 // ---------------------------------------------------------------------
-// Shared chats: a short public link like /c/Ab3dE9xYz1Qw (ChatGPT style).
+// Shared chats: a public link like /c/6b212a83-96b0-83ee-999f-227aef5331a4 (ChatGPT style).
 // POST { action:'share', title, msgs:[{r,t,site,sum}] } -> { id }      GET /api/chat?share=<id> -> { title, msgs, ts }
 // ---------------------------------------------------------------------
 const SHARE_MAX_MSGS = 80;
@@ -3249,12 +3249,12 @@ const SHARE_MAX_TEXT = 8000;
 const SHARE_MAX_SITE = 120000;
 const SHARE_MAX_TOTAL = 450000;
 function shareId() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-  const bytes = new Uint8Array(12);
+  // ChatGPT-style id: 6b212a83-96b0-83ee-999f-227aef5331a4 (32 random hex characters in 5 groups)
+  const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
-  let id = '';
-  for (let i = 0; i < bytes.length; i++) id += chars[bytes[i] % chars.length];
-  return id;
+  let h = '';
+  for (let i = 0; i < bytes.length; i++) h += bytes[i].toString(16).padStart(2, '0');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
 }
 function sanitizeShare(body) {
   const msgs = [];
@@ -3278,7 +3278,7 @@ async function handleShare(req, res) {
   const ip = clientIp(req);
   if (req.method === 'GET') {
     const id = String((req.query && req.query.share) || '');
-    if (!/^[A-Za-z0-9]{8,24}$/.test(id)) return res.status(400).json({ error: 'Invalid link.' });
+    if (!/^[A-Za-z0-9-]{8,40}$/.test(id)) return res.status(400).json({ error: 'Invalid link.' });
     if (rateLimited(ip, 'shareget', 60, 60 * 1000)) return res.status(429).json({ error: 'Too many requests. Please try again in a moment.' });
     try {
       const raw = await redisCmd(['GET', 'share:' + id]);
