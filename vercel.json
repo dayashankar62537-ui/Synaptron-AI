@@ -3,5 +3,8 @@
   "trailingSlash": false,
   "functions": {
     "api/chat.js": { "maxDuration": 60 }
-  }
+  },
+  "rewrites": [
+    { "source": "/c/:id", "destination": "/chat" }
+  ]
 }
