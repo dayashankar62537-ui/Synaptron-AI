@@ -4903,8 +4903,8 @@ html{-webkit-tap-highlight-color:transparent;}
 
   // Shared chat page: https://www.aviqoai.com/c/<id> (or /chat?c=<id>) shows the whole conversation, read-only
   (function(){
-    var m = /^\/c\/([A-Za-z0-9]{8,24})\/?$/.exec(location.pathname), id = m ? m[1] : new URLSearchParams(location.search).get('c');
-    if(!id || !/^[A-Za-z0-9]{8,24}$/.test(id)) return;
+    var m = /^\/c\/([A-Za-z0-9-]{8,40})\/?$/.exec(location.pathname), id = m ? m[1] : new URLSearchParams(location.search).get('c');
+    if(!id || !/^[A-Za-z0-9-]{8,40}$/.test(id)) return;
     var note = document.createElement('div');
     note.className = 'cc-shared-note';
     note.textContent = 'Loading shared chat...';
