@@ -20,6 +20,16 @@
 // much smaller. This step needs the "sharp" package: run `npm install sharp` in the project
 // (it is already preinstalled on Vercel's build image, so no extra config is usually needed).
 // If "sharp" is not installed, the original, larger PNG is still sent so nothing breaks.
+//
+// Smaller files: the result is also scaled down so its longest side is at most IMAGE_MAX_SIDE
+// (default 896 px) and saved as JPEG at IMAGE_JPEG_QUALITY (default 78). A 1024 px image goes from
+// ~1.5 MB (PNG) to roughly 80-150 KB. Both numbers can be changed with Vercel environment variables.
+//
+// Correct spelling: image models draw letters, they do not "write" them, so text inside images
+// often comes out misspelled. buildPrompt() finds the exact words the user wants in the picture
+// (anything in quotes), tells the model to copy them letter by letter, keeps them short, and asks
+// for no extra or invented text. For the best text accuracy also set POLLINATIONS_MODEL to a model
+// that is strong at text (for example gptimage; it costs more Pollen than flux.1-schnell).
 
 // Vercel default timeout is too short for an image model. Keep this above BUDGET_MS.
 export const config = { maxDuration: 60 };
@@ -31,7 +41,12 @@ const BUDGET_MS = 50000;    // whole request, leaves room under maxDuration
 const IMAGE_COST = 2;
 const DAILY_IMAGE_LIMIT = 5;
 const FREE_CREDITS = 10;
-const JPEG_QUALITY = 90;    // sharp, ChatGPT-like quality at 1024 px; file stays far smaller than the raw PNG
+const envNum = (name, def, min, max) => {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : def;
+};
+const JPEG_QUALITY = envNum('IMAGE_JPEG_QUALITY', 78, 40, 95);   // lower = smaller file
+const MAX_SIDE = envNum('IMAGE_MAX_SIDE', 896, 384, 2048);        // longest side of the image sent to the browser, in px
 
 // Model capabilities. The provider documents only prompt and steps for FLUX.1 schnell, so the
 // width/height we send are requested per image and CHECKED against the image sharp decodes back.
@@ -135,6 +150,46 @@ async function countImage(id) {
   if (n === 1) await redisCmd(['EXPIRE', k, '90000']);
 }
 
+// ---- Spelling: build a prompt that makes the model copy the requested words exactly ----
+// Exact words are the ones the user put in quotes: "SUMMER SALE", 'Aviqo', “Happy Diwali”.
+function extractQuotedTexts(prompt) {
+  const out = [];
+  const re = /"([^"\n]{1,80})"|\u201c([^\u201d\n]{1,80})\u201d|\u2018([^\u2019\n]{1,80})\u2019|(?:^|[\s(\[:,-])'([^'\n]{1,80})'(?=$|[\s).,!?:;\]-])/g;
+  let m;
+  while ((m = re.exec(prompt)) && out.length < 4) {
+    const t = (m[1] || m[2] || m[3] || m[4] || '').replace(/\s+/g, ' ').trim();
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
+const TEXT_HEAVY = /\b(poster|banner|logo|sign|signboard|billboard|board|card|flyer|cover|thumbnail|label|badge|sticker|menu|brochure|invitation|title|heading|headline|slogan|tagline|caption|text|written|writing|quote|lettering|typography|name|likha|likhe|likhna)\b/i;
+
+function buildPrompt(prompt) {
+  const texts = extractQuotedTexts(prompt);
+  const hasNonLatin = texts.some((t) => /[^\u0000-\u024f\u2000-\u206f]/.test(t));
+  let extra;
+  if (texts.length) {
+    const spelled = texts.map((t) => '"' + t + '"').join(' and ');
+    // Spelling the letters out gives the model a second, character-level cue.
+    const letters = texts.length === 1 && texts[0].length <= 24 && !hasNonLatin
+      ? ' Spelling: ' + texts[0].toUpperCase().split('').map((c) => (c === ' ' ? '(space)' : c)).join('-') + '.'
+      : '';
+    extra = ' The image must contain exactly this text and nothing else: ' + spelled + '.' + letters +
+      ' Copy every letter exactly as written, same spelling, no missing, doubled, swapped or extra letters.' +
+      ' Clean, large, bold, high-contrast, perfectly horizontal lettering, sharp edges, easy to read.' +
+      ' No other words, no random letters, no watermark, no signature.';
+  } else if (TEXT_HEAVY.test(prompt)) {
+    // No exact words were given: stop the model from inventing garbled pseudo-words.
+    extra = ' Keep any text to a minimum, only short, correctly spelled English words, clean bold lettering.' +
+      ' No gibberish, no random or fake letters, no watermark.';
+  } else {
+    extra = ' No text, no letters, no watermark.';
+  }
+  // Keep the URL a sane length for the provider.
+  return (prompt + extra).slice(0, 1100);
+}
+
 // Reads width and height from the PNG header of a data URL. Null if it is not a PNG.
 function pngSize(dataUrl) {
   const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || ''));
@@ -144,8 +199,8 @@ function pngSize(dataUrl) {
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
 }
 
-// Re-encodes the PNG as a smaller JPEG at the same pixel size (quality loss is not visible at
-// JPEG_QUALITY, but the file this sends to the browser is far smaller than the source PNG).
+// Scales the image down (longest side MAX_SIDE) and re-encodes it as a small JPEG, so the file this
+// sends to the browser is far smaller than the provider's PNG.
 // Returns { image, w, h } on success, or null if "sharp" is unavailable or decoding fails -
 // the caller then falls back to sending the original PNG so nothing breaks.
 async function compressImage(dataUrl) {
@@ -160,10 +215,20 @@ async function compressImage(dataUrl) {
   }
   try {
     const input = Buffer.from(m[1], 'base64');
-    const img = sharp(input);
-    const meta = await img.metadata();
-    const out = await img.jpeg({ quality: JPEG_QUALITY, mozjpeg: true }).toBuffer();
-    return { image: 'data:image/jpeg;base64,' + out.toString('base64'), w: meta.width || null, h: meta.height || null };
+    const meta = await sharp(input).metadata();
+    // Scale down only (never up) so the longest side is at most MAX_SIDE, then save as a small JPEG.
+    const { data, info } = await sharp(input)
+      .rotate()
+      .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true, kernel: 'lanczos3' })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: JPEG_QUALITY, mozjpeg: true, chromaSubsampling: '4:2:0' })
+      .toBuffer({ resolveWithObject: true });
+    return {
+      image: 'data:image/jpeg;base64,' + data.toString('base64'),
+      w: info.width || null, h: info.height || null,          // size of the file sent to the browser
+      srcW: meta.width || null, srcH: meta.height || null,    // size the provider returned
+      bytes: data.length
+    };
   } catch (e) {
     console.error('Image compression failed, sending the original file', e && e.message);
     return null;
@@ -307,11 +372,12 @@ async function handleImage(req, res, state) {
 
   // ---- Generate ----
   const deadline = Date.now() + BUDGET_MS;
-  let result = await callPollinations(key, prompt, size, deadline);
+  const finalPrompt = buildPrompt(prompt);
+  let result = await callPollinations(key, finalPrompt, size, deadline);
   let fellBack = false;
   // If the model rejects or fails with a requested size, retry once with its default size. The response says so.
   if (!result.ok && size && result.status === 400) {
-    result = await callPollinations(key, prompt, null, deadline);
+    result = await callPollinations(key, finalPrompt, null, deadline);
     fellBack = true;
   }
 
@@ -337,8 +403,9 @@ async function handleImage(req, res, state) {
   const compressed = await compressImage(result.image);
   const finalImage = compressed ? compressed.image : result.image;
   const actual = compressed ? { w: compressed.w, h: compressed.h } : providerSize;
+  const fromProvider = compressed && compressed.srcW ? { w: compressed.srcW, h: compressed.srcH } : providerSize;
 
-  const sizeApplied = !!size && !fellBack && !!actual && actual.w === size[0] && actual.h === size[1];
+  const sizeApplied = !!size && !fellBack && !!fromProvider && fromProvider.w === size[0] && fromProvider.h === size[1];
   return res.status(200).json({
     image: finalImage,
     model: MODEL,
@@ -349,7 +416,10 @@ async function handleImage(req, res, state) {
     width: actual ? actual.w : null,
     height: actual ? actual.h : null,
     sizeApplied,
-    compressed: !!compressed
+    compressed: !!compressed,
+    bytes: compressed ? compressed.bytes : null,
+    providerWidth: fromProvider ? fromProvider.w : null,
+    providerHeight: fromProvider ? fromProvider.h : null
   });
 }
 
