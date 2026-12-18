@@ -2436,7 +2436,7 @@ html{-webkit-tap-highlight-color:transparent;}
         </div>
 
         <div class="chat-input-row">
-          <input type="file" id="attachInput" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.txt,.csv,.md,.json,.pdf,.docx,.xlsx,text/plain,text/csv,application/json,application/pdf" style="display:none;">
+          <input type="file" id="attachInput" accept="image/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.mp4,.mov,.webm,.m4v,.mkv,.txt,.csv,.md,.json,.pdf,.docx,.xlsx,.py,.js,.ts,.jsx,.tsx,.html,.css,.xml,.yaml,.yml,.log,.sql,.java,.c,.cpp,.cs,.go,.rs,.php,.rb,.sh,.tsv,text/*,application/json,application/pdf" multiple style="display:none;">
           <div class="cc-plus">
             <button class="chat-attach" id="chatAttachBtn" type="button" title="Add" aria-label="Add" aria-haspopup="menu" aria-expanded="false">
               <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -2919,7 +2919,9 @@ html{-webkit-tap-highlight-color:transparent;}
 
   // --- Photo attach ---
   // + button opens the actions menu (see layout script)
-  const TEXT_EXT = /\.(txt|csv|md|json)$/i;
+  const TEXT_EXT = /\.(txt|csv|tsv|md|json|py|js|ts|jsx|tsx|html|htm|css|xml|ya?ml|log|sql|java|c|h|cpp|cs|go|rs|php|rb|sh|ini|toml|env)$/i;
+  const IMG_EXT = /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i;
+  const VID_EXT = /\.(mp4|mov|webm|m4v|mkv|avi|3gp|ogv)$/i;
   function clearAttachment(){
     pendingImage = null;
     pendingFile = null;
@@ -2933,7 +2935,8 @@ html{-webkit-tap-highlight-color:transparent;}
   // One entry point for the + menu and drag-and-drop.
   function takeFile(file){
     if(!file) return;
-    const isImg = /^image\//.test(file.type) || /\.(png|jpe?g|webp|heic|heif)$/i.test(file.name);
+    const isVid = /^video\//.test(file.type) || VID_EXT.test(file.name);
+    const isImg = !isVid && (/^image\//.test(file.type) || IMG_EXT.test(file.name));
     const kb = file.size < 1048576 ? Math.max(1, Math.round(file.size / 1024)) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB';
     attachThumb.style.display = isImg ? '' : 'none';
     attachExt.hidden = isImg;
@@ -2988,8 +2991,29 @@ html{-webkit-tap-highlight-color:transparent;}
       return;
     }
 
+    if(isVid){
+      if(file.size > 300 * 1024 * 1024){ alert('Please choose a video under 300MB.'); attachInput.value = ''; return; }
+      attachThumb.style.display = '';
+      attachExt.hidden = true;
+      attachName.textContent = 'Reading video ' + file.name + '...';
+      attachPreview.style.display = 'flex';
+      attachBtn.classList.add('has-file');
+      videoToSheet(file).then(function(out){
+        pendingFile = null;
+        pendingImage = { mimeType: 'image/jpeg', data: out.dataUrl.split(',')[1], dataUrl: out.dataUrl, name: file.name, isVideo: true, frames: out.frames, duration: out.duration };
+        attachThumb.style.display = '';
+        attachThumb.src = out.dataUrl;
+        attachName.textContent = file.name + ' (video, ' + out.frames + ' frames)';
+        attachPreview.style.display = 'flex';
+        attachBtn.classList.add('has-file');
+      }).catch(function(err){
+        alert((err && err.message) || 'Could not read that video. Please try MP4 or WebM.');
+        clearAttachment();
+      }).finally(function(){ attachInput.value = ''; });
+      return;
+    }
     if(!isImg){
-      alert('This file type is not supported. Attach an image, PDF, DOCX, XLSX, TXT, CSV, MD or JSON.');
+      alert('This file type is not supported. Attach an image, video, PDF, DOCX, XLSX or a text/code file (TXT, CSV, MD, JSON, PY, JS, HTML...).');
       attachInput.value = '';
       return;
     }
@@ -3015,6 +3039,37 @@ html{-webkit-tap-highlight-color:transparent;}
       alert((err && err.message) || 'Could not read that image. Please try a JPG or PNG.');
       clearAttachment();
     }).finally(function(){ attachInput.value = ''; });
+  }
+  // Video: pick evenly spaced frames and join them into one picture (grid), so the AI can see the whole clip.
+  function videoToSheet(file){
+    return new Promise(function(resolve, reject){
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      const fail = function(msg){ URL.revokeObjectURL(url); reject(new Error(msg)); };
+      v.onerror = function(){ fail('This browser cannot open that video. Please try an MP4 or WebM file.'); };
+      v.onloadedmetadata = async function(){
+        try{
+          const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 1;
+          const n = dur < 3 ? 4 : (dur < 20 ? 6 : 9);
+          const cols = n === 9 ? 3 : (n === 6 ? 3 : 2), rows = Math.ceil(n / cols);
+          const vw = v.videoWidth || 640, vh = v.videoHeight || 360;
+          const cellW = Math.min(vw, Math.floor(1500 / cols)), cellH = Math.round(cellW * vh / vw);
+          const c = document.createElement('canvas'); c.width = cellW * cols; c.height = cellH * rows;
+          const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+          for(let i = 0; i < n; i++){
+            const t = Math.min(dur - 0.05, Math.max(0, dur * (i + 0.5) / n));
+            await new Promise(function(res){ v.onseeked = res; v.currentTime = t; setTimeout(res, 4000); });
+            g.drawImage(v, (i % cols) * cellW, Math.floor(i / cols) * cellH, cellW, cellH);
+          }
+          let q = 0.82, out = c.toDataURL('image/jpeg', q);
+          while(out.length > 3600000 && q > 0.45){ q -= 0.08; out = c.toDataURL('image/jpeg', q); }
+          URL.revokeObjectURL(url);
+          if(out.length > 3600000) return reject(new Error('That video is too large to read. Please choose a shorter one.'));
+          resolve({ dataUrl: out, frames: n, duration: dur });
+        }catch(e){ fail('Could not read that video.'); }
+      };
+    });
   }
   function prepareImage(file){
     const LIMIT = 3600000;   // base64 characters; the server limit is 4,000,000
@@ -3045,7 +3100,28 @@ html{-webkit-tap-highlight-color:transparent;}
       });
     });
   }
-  attachInput.addEventListener('change', ()=>{ takeFile(attachInput.files && attachInput.files[0]); });
+  attachInput.addEventListener('change', ()=>{
+    const fl = attachInput.files ? Array.prototype.slice.call(attachInput.files) : [];
+    if(fl.length > 1) alert('Please add one file at a time. The first file will be used.');
+    takeFile(fl[0]);
+  });
+  // Paste: screenshots, copied images and copied files go straight into the attachment slot; plain text pastes normally.
+  document.addEventListener('paste', function(e){
+    const cd = e.clipboardData; if(!cd) return;
+    const t = e.target;
+    if(t && t.closest && t.closest('input:not(#chatInput), select, #ccHistorySearch')) return;
+    let files = cd.files && cd.files.length ? Array.prototype.slice.call(cd.files) : [];
+    if(!files.length && cd.items){
+      for(let i = 0; i < cd.items.length; i++){ const it = cd.items[i]; if(it.kind === 'file'){ const f = it.getAsFile(); if(f) files.push(f); } }
+    }
+    if(!files.length) return;
+    e.preventDefault();
+    let f = files[0];
+    if(!f.name || f.name === 'image.png'){ const ext = ((f.type || '').split('/')[1] || 'png').replace('jpeg', 'jpg').split('+')[0]; f = new File([f], 'pasted-' + Date.now() + '.' + ext, { type: f.type }); }
+    if(files.length > 1) alert('Please paste one file at a time. The first file will be used.');
+    takeFile(f);
+    const ci = document.getElementById('chatInput'); if(ci) ci.focus();
+  });
   attachRemove.addEventListener('click', clearAttachment);
 
   // ---- Drag and drop onto the chat: one file at a time, same rules as the + menu ----
@@ -4009,6 +4085,7 @@ html{-webkit-tap-highlight-color:transparent;}
     if(replyLang()) payload.lang = replyLang();
     if(currentMode === 'study'){ payload.studyId = ccStudySession(true) || newSessionId('st'); payload.clientMsgId = newSessionId('m'); }
     if(image) payload.image = { mimeType: image.mimeType, data: image.data };
+    if(image && image.isVideo){ payload.message = (message ? message + '\n\n' : '') + '[The attached picture is a grid of ' + image.frames + ' frames taken in order (left to right, top to bottom) from a ' + Math.round(image.duration) + '-second video called "' + image.name + '". Describe and answer based on what happens across the frames. Audio is not available.]'; }
     if(file) payload.file = { name: file.name, text: file.text };
     const res = await fetch('/api/chat', {
       method:'POST',
