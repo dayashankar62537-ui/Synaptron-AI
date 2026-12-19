@@ -3780,6 +3780,44 @@ async function pickTtsVoice(key, locale, gender) {
   return name;
 }
 
+// ---------------------------------------------------------------------
+// Speech to text for browsers without built-in speech recognition (Firefox) and as a fallback.
+// POST { action:'stt', audio:<base64 WAV, 16 kHz mono>, lang:'en'|'hi'|'pa'|... } -> { text }
+// Uses Groq Whisper with the same GROQ_API_KEY as the chat. GROQ_STT_MODEL can switch the model
+// (default whisper-large-v3-turbo; whisper-large-v3 is a little more accurate for Hindi and Punjabi).
+// ---------------------------------------------------------------------
+const STT_LANGS = new Set(['en', 'hi', 'pa', 'bn', 'gu', 'ta', 'te', 'kn', 'ml', 'ur', 'ar', 'zh', 'ja', 'ko', 'ru', 'th', 'es', 'fr', 'de', 'pt', 'it']);
+async function handleStt(req, res) {
+  const key = cleanEnv(process.env.GROQ_API_KEY);
+  if (!key) return res.status(503).json({ error: 'Voice input is not set up on this server.' });
+  const ip = clientIp(req);
+  if (rateLimited(ip, 'stt', 90, 5 * 60 * 1000)) return res.status(429).json({ error: 'Too many voice requests. Please wait a moment.' });
+  const b = req.body || {};
+  const buf = typeof b.audio === 'string' ? Buffer.from(b.audio, 'base64') : null;
+  if (!buf || buf.length < 1000 || buf.length > 1_600_000 || buf.toString('ascii', 0, 4) !== 'RIFF') return res.status(400).json({ error: 'Invalid audio.' });
+  const lang = String(b.lang || 'en').toLowerCase();
+  try {
+    const fd = new FormData();
+    fd.append('file', new Blob([buf], { type: 'audio/wav' }), 'speech.wav');
+    fd.append('model', cleanEnv(process.env.GROQ_STT_MODEL) || 'whisper-large-v3-turbo');
+    if (STT_LANGS.has(lang)) fd.append('language', lang);
+    fd.append('response_format', 'json');
+    fd.append('temperature', '0');
+    const r = await fetchWithTimeout('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd }, 25000);
+    if (!r.ok) {
+      console.error('STT failed', r.status, (await r.text().catch(() => '')).slice(0, 300));
+      return res.status(502).json({ error: 'Could not turn the speech into text.' });
+    }
+    const d = await r.json().catch(() => null);
+    const text = d && typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 1200) : '';
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({ text });
+  } catch (e) {
+    console.error('STT error', e && e.message);
+    return res.status(502).json({ error: 'The speech service is unreachable right now.' });
+  }
+}
+
 async function handleTts(req, res) {
   const key = cleanEnv(process.env.GOOGLE_TTS_API_KEY);
   if (!key) return res.status(503).json({ error: 'The natural voice is not set up on this server.' });
@@ -3864,6 +3902,7 @@ export default async function handler(req, res) {
     if (req.query && req.query.connectors) return await CONNECTORS.handle(req, res);
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'feedback') return await handleFeedback(req, res);
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'tts') return await handleTts(req, res);
+    if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'stt') return await handleStt(req, res);
     if (req.method === 'GET' && req.query && req.query.share) return await handleShare(req, res);
     if (req.method === 'POST' && req.body && typeof req.body === 'object' && req.body.action === 'share') return await handleShare(req, res);
     return await handleChat(req, res);
