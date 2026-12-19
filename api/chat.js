@@ -2886,6 +2886,7 @@ async function handleChat(req, res) {
   let file = null;
   let modeId = DEFAULT_MODE;
   let siteTask = false;
+  let liveVoice = false;
   let balanceOnly = false;
   let creditId = '';
   let replyLang = null;
@@ -2920,6 +2921,7 @@ async function handleChat(req, res) {
     if (body && typeof body.convertText === 'string') convertText = body.convertText.replace(/\u0000/g, '').trim().slice(0, 3500);
     preset = sanitizePreset(body && body.preset);
     siteTask = !!(body && body.task === 'website-build');
+    liveVoice = !!(body && body.live === true);
     if (body && typeof body.mode === 'string' && Object.prototype.hasOwnProperty.call(MODES, body.mode)) {
       modeId = body.mode;
     }
@@ -3251,6 +3253,12 @@ async function handleChat(req, res) {
         maxTokens: siteTask ? mode.maxTokens : Math.min(formatId === 'detailed' ? Math.max(mode.maxTokens, 2500) : mode.maxTokens, Math.max(MAX_REPLY_TOKENS, mode.maxTokens)),
         reasoningEffort: intent.complexity === 'simple' && !['solver', 'coding', 'data', 'deep', 'academic', 'builder'].includes(modeId) ? 'low' : undefined
       };
+      // Live voice conversation: the answer is spoken aloud, so keep it short, natural and free of formatting.
+      if (liveVoice && !siteTask) {
+        const liveHint = { role: 'system', content: 'This is a live spoken voice conversation. Reply the way a friendly person talks: natural and warm, usually 1 to 3 short sentences, longer only if the user asks for detail. No markdown, no bullet lists, no headings, no tables, no emojis, no code blocks and no links. If code or a long list is really needed, say you put it in the chat and give only a short spoken summary. Answer in the same language the user speaks (Hindi, Hinglish, Punjabi or English).' };
+        messages.splice(messages[0] && messages[0].role === 'system' ? 1 : 0, 0, liveHint);
+        if (mainOpts && mainOpts.maxTokens) mainOpts.maxTokens = Math.min(mainOpts.maxTokens, 700);
+      }
       // Connected accounts (Drive, Gmail, GitHub, Notion...): only for a signed-in session, never from the request body.
       let viaConnectors = null;
       const connectorEmail = !image && !siteTask ? CONNECTORS.userFrom(req) : null;
