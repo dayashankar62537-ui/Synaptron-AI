@@ -2138,6 +2138,23 @@ html{-webkit-tap-highlight-color:transparent;}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;}}
 </style>
+<script id="aviqo-speech-join">
+/* Speech recognition can hand back the same words again (cumulative results, or earlier results re-sent on Android).
+   These helpers rebuild the text from the results list and never add words twice. */
+window.aviqoJoinText = function(a, b){
+  a = String(a || '').trim(); b = String(b || '').trim();
+  if(!a) return b; if(!b) return a;
+  var la = a.toLowerCase(), lb = b.toLowerCase();
+  if(lb.indexOf(la) === 0) return b;                          // b already contains everything in a
+  if(lb.length >= 4 && la.slice(-lb.length) === lb) return a; // b only repeats the end of a
+  return a + ' ' + b;
+};
+window.aviqoJoinResults = function(res, from){
+  var out = '';
+  for(var i = from || 0; i < res.length; i++){ var t = res[i] && res[i][0] ? res[i][0].transcript : ''; out = window.aviqoJoinText(out, t); }
+  return out;
+};
+</script>
 <style id="aviqo-live-v2">
 /* Live voice: light, ChatGPT-style conversation (transcript, orb, type box). Uses the page theme colours. */
 .live-overlay{padding:0 !important; justify-content:flex-start !important; align-items:stretch !important; background:var(--bg,#fff) !important; color:var(--text,#1b1b19) !important; font-family:inherit;}
@@ -5451,12 +5468,7 @@ html{-webkit-tap-highlight-color:transparent;}
       rec.maxAlternatives = 1;
       var finalText = '';
       rec.onresult = function(e){
-        var interim = '';
-        for(var i = e.resultIndex; i < e.results.length; i++){
-          var part = e.results[i][0].transcript;
-          if(e.results[i].isFinal) finalText += part; else interim += part;
-        }
-        if(!cancelled) applyText((finalText + interim).trim());
+        if(!cancelled) applyText(window.aviqoJoinResults(e.results, 0));
       };
       rec.onerror = function(e){
         var code = e && e.error;
@@ -5775,7 +5787,7 @@ html{-webkit-tap-highlight-color:transparent;}
         if(isEcho(text) || words(text).length < BARGE_MIN_WORDS) return;
         stopSpeech();
       } else if(live.state !== 'listening'){ return; }
-      if(live.pending) return;
+      if(live.pending || lateEcho(text)) return;
       runTurn(text);
     }
 
@@ -5788,12 +5800,9 @@ html{-webkit-tap-highlight-color:transparent;}
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       rec.onresult = function(e){
-        var interim = '';
-        for(var i = e.resultIndex; i < e.results.length; i++){
-          var part = e.results[i][0].transcript;
-          if(e.results[i].isFinal) live.finals += part; else interim += part;
-        }
-        var heard = (live.finals + interim).trim();
+        live.lastLen = e.results.length;
+        live.sess = window.aviqoJoinResults(e.results, live.skip || 0);   // only what was said since the last message was sent
+        var heard = window.aviqoJoinText(live.finals, live.sess);
         if(!heard) return;
         if(live.state === 'speaking'){
           if(isEcho(heard)) return;                       // the AI's own voice coming back through the mic
@@ -5821,6 +5830,7 @@ html{-webkit-tap-highlight-color:transparent;}
       };
       rec.onend = function(){
         live.rec = null;
+        live.finals = window.aviqoJoinText(live.finals, live.sess); live.sess = ''; live.skip = 0; live.lastLen = 0;   // keep unsent words, start a fresh results list
         if(live.active && !live.muted){
           clearTimeout(live.restartTimer);
           live.restartTimer = setTimeout(startRecognition, 250);
@@ -5844,20 +5854,25 @@ html{-webkit-tap-highlight-color:transparent;}
       return hits / w.length >= 0.5;
     }
 
+    function resetHeard(){ live.heard = ''; live.finals = ''; live.sess = ''; live.skip = live.lastLen || 0; }
+    // The AI's own voice can come back through the speaker and mic a moment after it finishes: do not treat it as the user.
+    function lateEcho(text){ return !!live.endedAt && Date.now() - live.endedAt < 3500 && words(text).length >= 4 && isEcho(text); }
     function commit(){
       live.silenceTimer = null;
       var text = String(live.heard || '').trim();
-      live.heard = ''; live.finals = '';
+      resetHeard();
       if(!text) return;
       if(live.state !== 'listening'){ live.heard = text; return; }
+      if(lateEcho(text) || (live.lastSent === text && Date.now() - (live.lastSentAt || 0) < 4000)){ setUser(''); return; }
+      live.lastSent = text; live.lastSentAt = Date.now();
       setUser(text);
       runTurn(text);
     }
 
     function bargeIn(text){
       stopSpeech();
+      resetHeard();
       live.heard = text;
-      live.finals = '';
       setUser(text);
       setState('listening', 'Listening…');
       clearTimeout(live.silenceTimer);
@@ -5898,6 +5913,7 @@ html{-webkit-tap-highlight-color:transparent;}
 
     function afterTurn(){
       if(!live.active) return;
+      live.endedAt = Date.now();
       if(live.muted){ setState('muted', 'Muted'); return; }
       setState('listening', 'Listening…');
       if(live.heard){ clearTimeout(live.silenceTimer); live.silenceTimer = setTimeout(commit, SILENCE_MS); }
@@ -5993,7 +6009,7 @@ html{-webkit-tap-highlight-color:transparent;}
       if(live.stream) live.stream.getAudioTracks().forEach(function(t){ t.enabled = !on; });
       if(on){
         clearTimeout(live.silenceTimer); clearTimeout(live.restartTimer);
-        live.heard = ''; live.finals = ''; setUser('');
+        resetHeard(); setUser('');
         stopRecognition();
         if(live.state !== 'speaking' && live.state !== 'thinking') setState('muted', 'Muted');
       } else {
@@ -6011,7 +6027,7 @@ html{-webkit-tap-highlight-color:transparent;}
       }
       if(activeRequest){ return; }   // a text request is in progress
       window.__aviqoLive = true; serverTts = true;
-      live.active = true; live.muted = false; live.turns = 0; live.heard = ''; live.finals = '';
+      live.active = true; live.muted = false; live.turns = 0; resetHeard(); live.skip = 0; live.lastLen = 0;
       live.lastAi = ''; live.netRetries = 0; live.queue = []; live.utter = null;
       muteBtn.setAttribute('aria-pressed', 'false');
       muteBtn.setAttribute('aria-label', 'Mute microphone');
@@ -6060,7 +6076,7 @@ html{-webkit-tap-highlight-color:transparent;}
       var text = typeIn.value.trim();
       if(!text || !live.active || live.pending) return;
       typeIn.value = '';
-      stopSpeech(); clearTimeout(live.silenceTimer); live.heard = ''; live.finals = ''; setUser('');
+      stopSpeech(); clearTimeout(live.silenceTimer); resetHeard(); setUser('');
       runTurn(text);
     }
     typeIn.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendTyped(); } });
