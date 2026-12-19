@@ -1918,7 +1918,7 @@
 
   /* Removed from the composer: live-voice waveform button and the voice-language dropdown.
      Hidden (not deleted) so the mic/voice JS that looks these elements up keeps working. */
-  .cc .chat-voice #chatLive, .cc .chat-voice #micLang{display:none !important;}
+  .cc .chat-voice #micLang{display:none !important;}
 </style>
 <style id="aviqo-claude-polish">
 /* Claude-like polish (chat page only) */
@@ -2138,6 +2138,47 @@ html{-webkit-tap-highlight-color:transparent;}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;}}
 </style>
+<style id="aviqo-live-v2">
+/* Live voice: light, ChatGPT-style conversation (transcript, orb, type box). Uses the page theme colours. */
+.live-overlay{padding:0 !important; justify-content:flex-start !important; align-items:stretch !important; background:var(--bg,#fff) !important; color:var(--text,#1b1b19) !important; font-family:inherit;}
+.lv-top{display:flex; align-items:center; justify-content:space-between; padding:max(14px,env(safe-area-inset-top)) 20px 6px;}
+.lv-title{font-weight:600; font-size:15px;}
+.live-overlay .live-lang{height:32px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--text); padding:0 10px; font-size:13px;}
+.live-overlay .live-lang option{color:#111;}
+.lv-scroll{flex:1; min-height:0; overflow-y:auto; padding:6px 18px 10px; -webkit-overflow-scrolling:touch;}
+.lv-col{max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:22px; padding:10px 0 24px;}
+.lv-u{align-self:flex-end; max-width:82%; background:#e6efff; color:#12306b; padding:10px 18px; border-radius:22px; font-size:16px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere;}
+.lv-u.lv-interim{opacity:.65;}
+.lv-a{align-self:flex-start; max-width:100%; font-size:16px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere;}
+.lv-empty{margin:18vh 0 0; text-align:center; color:var(--muted,#6b6b66); font-size:15px;}
+.lv-bottom{display:flex; flex-direction:column; align-items:center; gap:8px; padding:4px 16px max(18px,env(safe-area-inset-bottom));}
+.live-overlay .live-orb{width:104px; height:104px;}
+.live-overlay .live-orb::before{display:none;}
+.live-overlay .live-orb-core{width:100%; height:100%; background:linear-gradient(180deg,#2a52e0 0%,#4a78ee 36%,#e3ecff 60%,#a9c2fb 100%); box-shadow:0 6px 28px rgba(60,100,230,.28), inset 0 -8px 22px rgba(255,255,255,.65);}
+.live-overlay .live-orb[data-state="listening"] .live-orb-core{animation:orbBreathe 3s ease-in-out infinite;}
+.live-overlay .live-orb[data-state="thinking"] .live-orb-core{animation:lvThink 1.8s ease-in-out infinite; background:linear-gradient(180deg,#2a52e0 0%,#4a78ee 36%,#e3ecff 60%,#a9c2fb 100%);}
+.live-overlay .live-orb[data-state="speaking"] .live-orb-core{animation:none; filter:none;}
+.live-overlay .live-orb[data-state="muted"] .live-orb-core, .live-overlay .live-orb[data-state="idle"] .live-orb-core, .live-overlay .live-orb[data-state="connecting"] .live-orb-core{background:linear-gradient(180deg,#9aa3b5 0%,#cfd5e2 60%,#eef1f6 100%); box-shadow:inset 0 -8px 22px rgba(255,255,255,.7);}
+@keyframes lvThink{0%,100%{transform:scale(.94) rotate(0deg); filter:saturate(1);} 50%{transform:scale(1.02) rotate(12deg); filter:saturate(1.25);}}
+.live-overlay .live-state{font-size:13px; color:var(--muted,#6b6b66); letter-spacing:.02em; opacity:1; min-height:18px;}
+.lv-chip{display:flex; align-items:center; gap:8px; max-width:min(720px,100%); padding:5px 8px 5px 14px; border-radius:999px; background:var(--surface-2); border:1px solid var(--border); font-size:13px;}
+.lv-chip[hidden]{display:none;}
+.lv-chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:240px;}
+.lv-chip button{border:0; background:transparent; color:var(--muted); font-size:18px; cursor:pointer; line-height:1;}
+.lv-bar{width:100%; max-width:720px; display:flex; align-items:center; gap:8px; background:var(--surface); border:1px solid var(--border); border-radius:999px; padding:7px 8px 7px 10px; box-shadow:0 2px 16px rgba(0,0,0,.07);}
+.lv-ib{width:40px; height:40px; flex:none; border-radius:50%; border:0; background:transparent; color:var(--text); display:grid; place-items:center; cursor:pointer;}
+.lv-ib:hover{background:var(--surface-2);}
+.lv-mute{background:var(--surface-2);}
+.lv-mute .mic-off{display:none;}
+.lv-mute[aria-pressed="true"]{background:#fde7e7; color:#c0392b;}
+.lv-mute[aria-pressed="true"] .mic-on{display:none;}
+.lv-mute[aria-pressed="true"] .mic-off{display:block;}
+.lv-input{flex:1; min-width:0; border:0; outline:0; background:transparent; color:var(--text); font:inherit; font-size:16px; padding:8px 4px;}
+.lv-input::placeholder{color:var(--muted-2,#9a9a94);}
+.lv-end{width:44px; height:44px; flex:none; border-radius:50%; border:0; background:#2563eb; color:#fff; display:grid; place-items:center; cursor:pointer;}
+.lv-end:hover{background:#1d4fd8;}
+.lv-ib:focus-visible, .lv-end:focus-visible{outline:2px solid #2563eb; outline-offset:2px;}
+</style>
 </head>
 <body class="cc">
 <div id="imgLb" class="img-lb" hidden role="dialog" aria-modal="true" aria-label="Image preview">
@@ -2147,32 +2188,31 @@ html{-webkit-tap-highlight-color:transparent;}
 
 <div class="cc-app" id="ccApp">
 
-  <!-- LIVE VOICE: full-screen conversation overlay -->
+  <!-- LIVE VOICE: full-screen conversation (transcript + orb + type box) -->
   <div class="live-overlay" id="liveOverlay" role="dialog" aria-modal="true" aria-label="Live voice conversation" hidden>
-    <div class="live-top">
-      <span class="live-brand">Aviqo Live</span>
-      <div class="live-top-right">
-        <select class="live-lang" id="liveLang" aria-label="Voice language">
-          <option value="en-IN">English</option>
-          <option value="hi-IN">हिन्दी</option>
-          <option value="pa-IN">ਪੰਜਾਬੀ</option>
-        </select>
-        <button class="live-chip" id="liveCaptToggle" type="button" aria-pressed="true">Captions on</button>
-      </div>
+    <div class="lv-top">
+      <span class="lv-title">Aviqo Live</span>
+      <select class="live-lang" id="liveLang" aria-label="Voice language">
+        <option value="en-IN">English</option>
+        <option value="hi-IN">&#2361;&#2367;&#2344;&#2381;&#2342;&#2368;</option>
+        <option value="pa-IN">&#2602;&#2672;&#2588;&#2622;&#2604;&#2624;</option>
+      </select>
     </div>
-    <div class="live-center">
+    <div class="lv-scroll" id="liveScroll"><div class="lv-col" id="liveTranscript" aria-live="polite"></div></div>
+    <div class="lv-bottom">
       <div class="live-orb" id="liveOrb" data-state="idle" aria-hidden="true"><span class="live-orb-core"></span></div>
       <div class="live-state" id="liveState" role="status" aria-live="polite">Ready</div>
+      <div class="lv-chip" id="liveAttach" hidden><span id="liveAttachName"></span><button type="button" id="liveAttachX" aria-label="Remove attachment">&times;</button></div>
+      <div class="lv-bar">
+        <button class="lv-ib" id="livePlus" type="button" aria-label="Add a photo or file"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <input class="lv-input" id="liveType" type="text" placeholder="Type" autocomplete="off" enterkeyhint="send" aria-label="Type a message">
+        <button class="lv-ib lv-mute" id="liveMute" type="button" aria-pressed="false" aria-label="Mute microphone">
+          <svg class="mic-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+          <svg class="mic-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3M3 3l18 18"/></svg>
+        </button>
+        <button class="lv-end" id="liveEnd" type="button" aria-label="End conversation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
     </div>
-    <div class="live-captions" id="liveCaptions">
-      <p class="live-cap-user" id="liveCapUser"></p>
-      <p class="live-cap-ai" id="liveCapAi"></p>
-    </div>
-    <div class="live-controls">
-      <button class="live-btn" id="liveMute" type="button" aria-pressed="false" aria-label="Mute microphone">Mute</button>
-      <button class="live-btn live-end" id="liveEnd" type="button" aria-label="End conversation">End</button>
-    </div>
-    <p class="live-note">Use headphones for the best results. Voice uses your browser's speech recognition and voices.</p>
   </div>
 
   <!-- LEFT SIDEBAR -->
@@ -4083,6 +4123,7 @@ html{-webkit-tap-highlight-color:transparent;}
       payload.dateTo = document.getElementById('ccTo').value;
     }
     if(replyLang()) payload.lang = replyLang();
+    if(window.__aviqoLive) payload.live = true;
     if(currentMode === 'study'){ payload.studyId = ccStudySession(true) || newSessionId('st'); payload.clientMsgId = newSessionId('m'); }
     if(image) payload.image = { mimeType: image.mimeType, data: image.data };
     if(image && image.isVideo){ payload.message = (message ? message + '\n\n' : '') + '[The attached picture is a grid of ' + image.frames + ' frames taken in order (left to right, top to bottom) from a ' + Math.round(image.duration) + '-second video called "' + image.name + '". Describe and answer based on what happens across the frames. Audio is not available.]'; }
@@ -5538,11 +5579,14 @@ html{-webkit-tap-highlight-color:transparent;}
     var overlay = document.getElementById('liveOverlay');
     if(!btn || !overlay) return;
     var orb = document.getElementById('liveOrb');
+    var transcript = document.getElementById('liveTranscript');
+    var scrollEl = document.getElementById('liveScroll');
+    var typeIn = document.getElementById('liveType');
+    var plusBtn = document.getElementById('livePlus');
+    var chip = document.getElementById('liveAttach');
+    var chipName = document.getElementById('liveAttachName');
+    var chipX = document.getElementById('liveAttachX');
     var stateEl = document.getElementById('liveState');
-    var capUser = document.getElementById('liveCapUser');
-    var capAi = document.getElementById('liveCapAi');
-    var captions = document.getElementById('liveCaptions');
-    var captToggle = document.getElementById('liveCaptToggle');
     var muteBtn = document.getElementById('liveMute');
     var endBtn = document.getElementById('liveEnd');
     var liveLang = document.getElementById('liveLang');
@@ -5564,24 +5608,38 @@ html{-webkit-tap-highlight-color:transparent;}
       if(live.rec){ stopRecognition(); startRecognition(); }
     }
 
-    // Captions preference (saved per browser)
-    var capsOn = true;
-    try{ capsOn = localStorage.getItem('aviqo_live_captions') !== 'off'; }catch(e){}
-    function applyCaptions(){
-      captions.hidden = !capsOn;
-      captToggle.textContent = capsOn ? 'Captions on' : 'Captions off';
-      captToggle.setAttribute('aria-pressed', String(capsOn));
-    }
-    applyCaptions();
-    captToggle.addEventListener('click', function(){
-      capsOn = !capsOn;
-      try{ localStorage.setItem('aviqo_live_captions', capsOn ? 'on' : 'off'); }catch(e){}
-      applyCaptions();
-    });
-
     function setState(s, label){ live.state = s; orb.setAttribute('data-state', s); stateEl.textContent = label; }
-    function setUser(t){ capUser.textContent = t || ''; }
-    function setAi(t){ capAi.textContent = t || ''; }
+    // ---- transcript (user bubbles on the right, AI text on the left) ----
+    var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu;
+    function plain(t){
+      return String(t || '')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`([^`]*)`/g, '$1')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+        .replace(/^\s*>\s?/gm, '')
+        .replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1')
+        .replace(/^\s*[-*+\u2022]\s+/gm, '').replace(/^\s*\d+[.)]\s+/gm, '')
+        .replace(/\|/g, ' ').replace(EMOJI, '')
+        .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    }
+    function scrollDown(){ scrollEl.scrollTop = scrollEl.scrollHeight; }
+    function dropHint(){ var h = transcript.querySelector('.lv-empty'); if(h) h.remove(); }
+    function clearTranscript(){
+      transcript.innerHTML = '<p class="lv-empty">Just start talking, or type below.</p>';
+    }
+    function setUser(t){
+      var el = transcript.querySelector('.lv-interim');
+      if(!t){ if(el) el.remove(); return; }
+      dropHint();
+      if(!el){ el = document.createElement('div'); el.className = 'lv-u lv-interim'; transcript.appendChild(el); }
+      el.textContent = t; scrollDown();
+    }
+    function addUserLine(t){ dropHint(); var d = document.createElement('div'); d.className = 'lv-u'; d.textContent = t; transcript.appendChild(d); scrollDown(); }
+    function addAiLine(t){ dropHint(); var d = document.createElement('div'); d.className = 'lv-a'; d.textContent = plain(t) || String(t || ''); transcript.appendChild(d); scrollDown(); }
+    function setAi(t){ if(t) stateEl.textContent = t; }   // short notices ("Reconnecting...") show under the orb
+    clearTranscript();
     function words(t){ return String(t || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean); }
     function clearTimers(){
       clearTimeout(live.silenceTimer); clearTimeout(live.restartTimer); clearTimeout(live.endTimer);
@@ -5710,9 +5768,11 @@ html{-webkit-tap-highlight-color:transparent;}
       live.turns++;
       live.pending = true;
       setState('thinking', 'Thinking…');
-      addUserMsg(text, null);
+      setUser(''); addUserLine(text);
+      var img = pendingImage, fl = pendingFile; if(img || fl) clearAttachment();
+      addUserMsg((fl ? '[' + fl.name + '] ' : '') + text, img ? img.dataUrl : null);
       addTyping();
-      askAviqo(text, null, null).then(function(data){
+      askAviqo(text, img, fl).then(function(data){
         live.pending = false;
         if(!live.active) return;
         activeRequest = null; setBusy(false); removeTyping();
@@ -5727,7 +5787,7 @@ html{-webkit-tap-highlight-color:transparent;}
         if(!live.active) return;
         var msg = isConnectionError(err) ? CONNECTION_MSG : "I couldn't reach the AI backend just now (" + ((err && err.message) || 'error') + "). Please try again.";
         addAiMsg(msg);
-        setAi(msg);
+        addAiLine(msg);
         afterTurn();
       });
     }
@@ -5739,18 +5799,45 @@ html{-webkit-tap-highlight-color:transparent;}
       if(live.heard){ clearTimeout(live.silenceTimer); live.silenceTimer = setTimeout(commit, SILENCE_MS); }
     }
 
+    // ---- speaking: natural server voice first (a few sentences per request), device voice as fallback ----
+    var serverTts = true, ttsCache = {};
+    function ttsFetch(text){
+      if(!serverTts) return null;
+      if(ttsCache[text]) return ttsCache[text];
+      var base = String(liveLang.value || 'en').split('-')[0];
+      var p = fetch('/api/chat', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ action:'tts', text:text, lang:base }) })
+        .then(function(r){ if(r.status === 503) serverTts = false; if(!r.ok) throw new Error('tts ' + r.status); return r.blob(); })
+        .then(function(b){ return URL.createObjectURL(b); });
+      p.catch(function(){});
+      ttsCache[text] = p;
+      return p;
+    }
+    function toChunks(text){
+      var flat = String(text || '').replace(/\s*\n+\s*/g, '. ').replace(/\.\s*\./g, '.').trim();
+      var sents = flat ? flat.split(/(?<=[.!?\u0964\u0965])\s+/).map(function(x){ return x.trim(); }).filter(Boolean) : [];
+      var pieces = [];
+      sents.forEach(function(x){ while(x.length > 500){ var cut = x.lastIndexOf(' ', 500); if(cut < 200) cut = 500; pieces.push(x.slice(0, cut)); x = x.slice(cut).trim(); } if(x) pieces.push(x); });
+      var out = [], cur = '', total = 0;
+      pieces.forEach(function(x){
+        if(cur && (cur + ' ' + x).length > 260){ out.push(cur); cur = x; } else cur = (cur ? cur + ' ' : '') + x;
+      });
+      if(cur) out.push(cur);
+      var spoken = []; out.forEach(function(c){ if(total < 900){ spoken.push(c); total += c.length; } });   // long answers: read the start, the rest is in the chat
+      return spoken;
+    }
     function speakReply(reply){
       if(!live.active) return;
-      live.lastAi = reply;
-      setAi(reply);
-      var sentences = reply ? reply.split(/(?<=[.!?।॥])\s+/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
-      if(!hasTTS || !sentences.length){ afterTurn(); return; }
-      live.queue = sentences;
+      var shown = plain(reply);
+      live.lastAi = shown;
+      addAiLine(reply);
+      var parts = toChunks(shown);
+      if(!parts.length || (!hasTTS && !serverTts)){ afterTurn(); return; }
+      live.queue = parts;
       live.pulse = 0;
+      live.speakId = (live.speakId || 0) + 1;
       setState('speaking', 'Speaking…');
-      nextSentence();
+      nextChunk();
     }
-
     function pickVoice(lang){
       var vs = (window.speechSynthesis && speechSynthesis.getVoices) ? speechSynthesis.getVoices() : [];
       var target = String(lang || '').toLowerCase();
@@ -5759,24 +5846,38 @@ html{-webkit-tap-highlight-color:transparent;}
           || vs.find(function(v){ return v.lang && v.lang.toLowerCase().indexOf(base) === 0; })
           || null;
     }
-
-    function nextSentence(){
-      if(!live.active || live.state !== 'speaking') return;
-      var s = live.queue.shift();
-      if(s === undefined){ live.utter = null; afterTurn(); return; }
-      var u = new SpeechSynthesisUtterance(s);
+    function speakBrowser(text, id, done){
+      if(!hasTTS || id !== live.speakId){ if(id === live.speakId) done(); return; }
+      var u = new SpeechSynthesisUtterance(text);
       u.lang = liveLang.value;
       var v = pickVoice(u.lang);
       if(v) u.voice = v;
-      u.onend = function(){ if(live.utter === u){ live.utter = null; nextSentence(); } };
-      u.onerror = function(){ if(live.utter === u){ live.utter = null; nextSentence(); } };
+      u.onend = function(){ if(live.utter === u){ live.utter = null; done(); } };
+      u.onerror = function(){ if(live.utter === u){ live.utter = null; done(); } };
       live.utter = u;
-      try{ speechSynthesis.speak(u); }catch(e){ live.utter = null; afterTurn(); }
+      try{ speechSynthesis.speak(u); }catch(e){ live.utter = null; done(); }
     }
-
+    function nextChunk(){
+      if(!live.active || live.state !== 'speaking') return;
+      var id = live.speakId, text = live.queue.shift();
+      if(text === undefined){ live.utter = null; live.audio = null; afterTurn(); return; }
+      var done = function(){ if(id === live.speakId) nextChunk(); };
+      var p = ttsFetch(text);
+      if(live.queue[0]) ttsFetch(live.queue[0]);          // load the next part while this one plays
+      if(!p){ speakBrowser(text, id, done); return; }
+      p.then(function(url){
+        if(id !== live.speakId || !live.active){ URL.revokeObjectURL(url); return; }
+        var a = new Audio(url); live.audio = a;
+        a.onended = function(){ live.audio = null; URL.revokeObjectURL(url); delete ttsCache[text]; done(); };
+        a.onerror = function(){ live.audio = null; speakBrowser(text, id, done); };
+        var pr = a.play(); if(pr && pr.catch) pr.catch(function(){ live.audio = null; speakBrowser(text, id, done); });
+      }).catch(function(){ delete ttsCache[text]; speakBrowser(text, id, done); });
+    }
     function stopSpeech(){
+      live.speakId = (live.speakId || 0) + 1;
       live.queue = [];
       live.utter = null;
+      if(live.audio){ try{ live.audio.pause(); }catch(e){} live.audio = null; }
       if(hasTTS){ try{ speechSynthesis.cancel(); }catch(e){} }
       if(live.state === 'speaking') setState('listening', 'Listening…');
     }
@@ -5784,7 +5885,6 @@ html{-webkit-tap-highlight-color:transparent;}
     function setMuted(on){
       live.muted = on;
       muteBtn.setAttribute('aria-pressed', String(on));
-      muteBtn.textContent = on ? 'Unmute' : 'Mute';
       muteBtn.setAttribute('aria-label', on ? 'Unmute microphone' : 'Mute microphone');
       if(live.stream) live.stream.getAudioTracks().forEach(function(t){ t.enabled = !on; });
       if(on){
@@ -5806,15 +5906,15 @@ html{-webkit-tap-highlight-color:transparent;}
         return;
       }
       if(activeRequest){ return; }   // a text request is in progress
+      window.__aviqoLive = true; serverTts = true;
       live.active = true; live.muted = false; live.turns = 0; live.heard = ''; live.finals = '';
       live.lastAi = ''; live.netRetries = 0; live.queue = []; live.utter = null;
       muteBtn.setAttribute('aria-pressed', 'false');
-      muteBtn.textContent = 'Mute';
       muteBtn.setAttribute('aria-label', 'Mute microphone');
       overlay.hidden = false;
       endBtn.focus();
       setState('connecting', 'Connecting…');
-      setUser(''); setAi('');
+      clearTranscript();
       live.endTimer = setTimeout(function(){ endSession('Live session time limit reached (15 minutes).'); }, MAX_MS);
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function(stream){
         if(!live.active){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
@@ -5831,7 +5931,7 @@ html{-webkit-tap-highlight-color:transparent;}
     // Ends the session and releases the microphone, speech and audio context.
     function endSession(message){
       if(!live.active) return;
-      live.active = false;
+      live.active = false; window.__aviqoLive = false;
       clearTimers();
       stopRecognition();
       stopSpeech();
@@ -5844,12 +5944,28 @@ html{-webkit-tap-highlight-color:transparent;}
       orb.style.removeProperty('--level');
       overlay.hidden = true;
       setState('idle', 'Ready');
-      setUser(''); setAi('');
+      clearTranscript();
       if(message) addAiMsg(message);
       btn.focus();
     }
 
     btn.addEventListener('click', startSession);
+    function sendTyped(){
+      var text = typeIn.value.trim();
+      if(!text || !live.active || live.pending) return;
+      typeIn.value = '';
+      stopSpeech(); clearTimeout(live.silenceTimer); live.heard = ''; live.finals = ''; setUser('');
+      runTurn(text);
+    }
+    typeIn.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendTyped(); } });
+    plusBtn.addEventListener('click', function(){ attachInput.click(); });
+    chipX.addEventListener('click', function(){ clearAttachment(); });
+    var pv = document.getElementById('attachPreview'), pvName = document.getElementById('attachName');
+    function syncChip(){
+      var on = !!(pv && pv.style.display && pv.style.display !== 'none');
+      chip.hidden = !on; chipName.textContent = on ? ((pvName && pvName.textContent) || 'Attachment') : '';
+    }
+    if(pv && window.MutationObserver) new MutationObserver(syncChip).observe(pv, { attributes:true, childList:true, subtree:true, characterData:true });
     muteBtn.addEventListener('click', function(){ if(live.active) setMuted(!live.muted); });
     endBtn.addEventListener('click', function(){ endSession(); });
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && live.active){ e.preventDefault(); endSession(); } });
