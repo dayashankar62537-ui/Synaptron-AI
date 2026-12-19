@@ -2155,6 +2155,50 @@ window.aviqoJoinResults = function(res, from){
   return out;
 };
 </script>
+<style id="aviqo-library-css">
+.lib-sub{margin:-4px 0 14px;color:var(--muted,#6b6b66);font-size:14px;}
+.lib-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:6px;}
+.lib-tools .cc-pl-tabs{margin:0;}
+.lib-search{flex:1 1 220px;max-width:340px;height:38px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:0 16px;font:inherit;font-size:14px;outline:none;}
+.lib-search:focus{border-color:var(--text);}
+.lib-month{margin:22px 0 10px;font-size:13px;font-weight:600;color:var(--muted,#6b6b66);letter-spacing:.02em;}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:14px;}
+.lib-tile{position:relative;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:14px;background:var(--surface);overflow:hidden;cursor:pointer;text-align:left;padding:0;color:inherit;font:inherit;}
+.lib-tile:hover{border-color:var(--muted-2,#aaa);box-shadow:0 4px 18px rgba(0,0,0,.08);}
+.lib-tile:focus-visible{outline:2px solid #2563eb;outline-offset:2px;}
+.lib-th{aspect-ratio:1/1;background:var(--surface-2);display:grid;place-items:center;overflow:hidden;position:relative;}
+.lib-th img{width:100%;height:100%;object-fit:cover;display:block;}
+.lib-ext{width:64px;height:78px;border-radius:10px;display:grid;place-items:end center;padding-bottom:10px;color:#fff;font-weight:700;font-size:13px;letter-spacing:.04em;position:relative;}
+.lib-ext::before{content:"";position:absolute;top:0;right:0;width:18px;height:18px;background:rgba(255,255,255,.35);border-bottom-left-radius:10px;}
+.lib-cap{padding:9px 11px 11px;display:flex;flex-direction:column;gap:2px;}
+.lib-name{font-size:13px;font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;}
+.lib-meta2{font-size:12px;color:var(--muted,#6b6b66);}
+.lib-badge{position:absolute;left:8px;top:8px;padding:2px 8px;border-radius:999px;background:rgba(17,17,17,.72);color:#fff;font-size:11px;font-weight:600;}
+.lib-act{position:absolute;right:8px;top:8px;display:flex;gap:6px;opacity:0;transition:opacity .12s;}
+.lib-tile:hover .lib-act,.lib-tile:focus-within .lib-act{opacity:1;}
+@media (hover:none){.lib-act{opacity:1;}}
+.lib-ib2{width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.94);color:#111;display:grid;place-items:center;cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.25);}
+.lib-ib2:hover{background:#fff;}
+.lib-empty{padding:56px 12px;text-align:center;color:var(--muted,#6b6b66);font-size:15px;line-height:1.6;}
+.lib-note{margin:26px 0 0;text-align:center;color:var(--muted-2,#9a9a94);font-size:12px;}
+.lib-view{position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px;}
+.lib-view[hidden]{display:none;}
+.lib-card{position:relative;width:min(920px,100%);max-height:92vh;background:var(--bg,#fff);color:var(--text,#111);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35);}
+.lib-x{position:absolute;right:12px;top:10px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:1;cursor:pointer;z-index:2;}
+.lib-media{background:var(--surface-2);flex:1 1 auto;min-height:160px;display:grid;place-items:center;overflow:auto;}
+.lib-media img{max-width:100%;max-height:64vh;display:block;object-fit:contain;}
+.lib-media pre{margin:0;padding:18px 20px;width:100%;max-height:56vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);}
+.lib-meta{padding:14px 20px 18px;border-top:1px solid var(--border);}
+.lib-meta h3{margin:0 0 4px;font-size:16px;font-weight:600;overflow-wrap:anywhere;}
+.lib-sub2{margin:0;color:var(--muted,#6b6b66);font-size:13px;}
+.lib-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;}
+.lib-btn{height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none;}
+.lib-btn:hover{background:var(--surface-2);}
+.lib-btn.primary{background:#111;color:#fff;border-color:#111;}
+body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
+.lib-btn.danger{color:#c0392b;}
+.lib-btn[hidden]{display:none;}
+</style>
 <style id="aviqo-live-v2">
 /* Live voice: light, ChatGPT-style conversation (transcript, orb, type box). Uses the page theme colours. */
 .live-overlay{padding:0 !important; justify-content:flex-start !important; align-items:stretch !important; background:var(--bg,#fff) !important; color:var(--text,#1b1b19) !important; font-family:inherit;}
@@ -2251,6 +2295,10 @@ window.aviqoJoinResults = function(res, from){
     <button class="cc-link" id="ccImagesLink" type="button">
       <svg viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="2"/><path d="M3 7v12a2 2 0 002 2h12"/><circle cx="12.5" cy="8" r="1.4"/><path d="M8 14l3-3 4 4 2-2 4 3"/></svg>
       Images
+    </button>
+    <button class="cc-link" id="ccLibraryLink" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4zM15.6 5.4l3.9-1 3.7 14.3-3.9 1z" transform="translate(-1.5 0)"/></svg>
+      Library
     </button>
     <button class="cc-link" id="ccPluginsLink" type="button">
       <svg viewBox="0 0 24 24"><path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 01-10 0zM12 17v4"/></svg>
@@ -2376,6 +2424,36 @@ window.aviqoJoinResults = function(res, from){
         <div class="cc-im-bar"><input id="ccImInput" type="text" maxlength="500" placeholder="Describe a new image" autocomplete="off" aria-label="Describe a new image"><button id="ccImSend" type="button" aria-label="Generate image"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
       </div>
     </section>
+
+    <section class="cc-projects" id="ccLibrary" hidden aria-label="Your library">
+      <div class="cc-pj-wrap" style="max-width:1020px">
+        <div class="cc-pj-head"><h2>Your library</h2></div>
+        <p class="lib-sub">Images you create and files you upload in chats are saved here automatically.</p>
+        <div class="lib-tools">
+          <div class="cc-pl-tabs" id="libTabs"><button type="button" class="on" data-t="all">All</button><button type="button" data-t="image">Images</button><button type="button" data-t="video">Videos</button><button type="button" data-t="file">Files</button></div>
+          <input class="lib-search" id="libSearch" type="search" placeholder="Search your library" aria-label="Search your library" autocomplete="off">
+        </div>
+        <div id="libBody"></div>
+        <p class="lib-note">Saved in this browser only. Clearing your browser data removes it.</p>
+      </div>
+    </section>
+
+    <div class="lib-view" id="libView" hidden role="dialog" aria-modal="true" aria-label="Library item">
+      <div class="lib-card">
+        <button class="lib-x" id="libClose" type="button" aria-label="Close">&times;</button>
+        <div class="lib-media" id="libMedia"></div>
+        <div class="lib-meta">
+          <h3 id="libTitle"></h3>
+          <p class="lib-sub2" id="libInfo"></p>
+          <p class="lib-sub2" id="libFrom"></p>
+          <div class="lib-actions">
+            <a class="lib-btn primary" id="libDl" href="#" download>Download</a>
+            <button class="lib-btn" id="libOpenChat" type="button">Open chat</button>
+            <button class="lib-btn danger" id="libDel" type="button">Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div class="cc-stage is-empty" id="ccStage">
       <div class="cc-drop" id="ccDrop" hidden><span class="cc-drop-pill">Drop a file to attach it</span></div>
@@ -2992,6 +3070,7 @@ window.aviqoJoinResults = function(res, from){
   // One entry point for the + menu and drag-and-drop.
   function takeFile(file){
     if(!file) return;
+    window.__aviqoPicked = file;   // the Library keeps a copy of what was sent
     const isVid = /^video\//.test(file.type) || VID_EXT.test(file.name);
     const isImg = !isVid && (/^image\//.test(file.type) || IMG_EXT.test(file.name));
     const kb = file.size < 1048576 ? Math.max(1, Math.round(file.size / 1024)) + ' KB' : (file.size / 1048576).toFixed(1) + ' MB';
@@ -4127,6 +4206,7 @@ window.aviqoJoinResults = function(res, from){
   }
 
   async function askAviqo(message, image, file){
+    try{ if((image || file) && window.aviqoLibraryCapture) window.aviqoLibraryCapture(image, file); }catch(e){}
     const ctrl = new AbortController();
     activeRequest = ctrl;
     setBusy(true);
@@ -5001,6 +5081,7 @@ window.aviqoJoinResults = function(res, from){
     if(scrim) scrim.click();      // closes the drawer on phones
     input.focus();
   }
+  window.aviqoOpenChat = ccOpen;
   function ccNewChat(){
     var d = ccRead(); d.current = null; ccWrite(d);
     ccResetUI();
@@ -7202,6 +7283,203 @@ var ART=[
   input.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); generate(); } });
   // Opening Projects or Plugins from elsewhere (e.g. the + menu) hides this panel too
   ['ccProjectsLink','ccPluginsLink'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('click',close); });
+})();
+</script>
+<script>
+(function(){
+  var panel=document.getElementById('ccLibrary'), link=document.getElementById('ccLibraryLink');
+  if(!panel||!link) return;
+  var bodyEl=document.getElementById('libBody'), tabsEl=document.getElementById('libTabs'), searchEl=document.getElementById('libSearch');
+  var view=document.getElementById('libView'), media=document.getElementById('libMedia'), tTitle=document.getElementById('libTitle'), tInfo=document.getElementById('libInfo'), tFrom=document.getElementById('libFrom');
+  var dl=document.getElementById('libDl'), openChatBtn=document.getElementById('libOpenChat'), delBtn=document.getElementById('libDel');
+  var tab='all', q='', items=[], cur=null, curUrl=null, lastFocus=null;
+  var LIB=null, GAL=null, MAX_ITEMS=200, MAX_BYTES=300*1024*1024;
+
+  function uemail(){ try{ var u=JSON.parse(localStorage.getItem('aviqo_user')||'null'); return (u&&u.email)||''; }catch(e){ return ''; } }
+  function owner(){ var e=uemail(); return e?String(e).toLowerCase():'guest'; }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function kb(n){ n=+n||0; return n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB'; }
+  function when(ts){ try{ return new Date(ts).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}); }catch(e){ return ''; } }
+  function monthKey(ts){ var d=new Date(ts); return d.getFullYear()*100+d.getMonth(); }
+  function monthLabel(ts){ try{ return new Date(ts).toLocaleDateString(undefined,{month:'long',year:'numeric'}); }catch(e){ return ''; } }
+
+  // ---- storage: uploads live in their own IndexedDB; AI images come from the existing Images gallery ----
+  function openDb(name, upgrade){ return new Promise(function(res,rej){
+    if(!window.indexedDB) return rej(new Error('no indexedDB'));
+    var r=indexedDB.open(name,1); r.onupgradeneeded=function(){ upgrade(r.result); };
+    r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); };
+  }); }
+  function libDb(){ return LIB?Promise.resolve(LIB):openDb('aviqo_library',function(d){ if(!d.objectStoreNames.contains('items')) d.createObjectStore('items',{keyPath:'id'}); }).then(function(d){ return LIB=d; }); }
+  function galDb(){ return GAL?Promise.resolve(GAL):openDb('aviqo_gallery',function(d){ if(!d.objectStoreNames.contains('imgs')) d.createObjectStore('imgs',{keyPath:'id'}); }).then(function(d){ return GAL=d; }); }
+  function tx(getDb, store, mode, fn){ return getDb().then(function(d){ return new Promise(function(res,rej){
+    var t=d.transaction(store,mode), req=fn(t.objectStore(store));
+    t.oncomplete=function(){ res(req&&req.result); }; t.onerror=function(){ rej(t.error); }; t.onabort=function(){ rej(t.error); };
+  }); }); }
+
+  function loadAll(){
+    var me=uemail();
+    var mine=tx(libDb,'items','readonly',function(s){ return s.getAll(); }).catch(function(){ return []; });
+    var gen=tx(galDb,'imgs','readonly',function(s){ return s.getAll(); }).catch(function(){ return []; });
+    return Promise.all([mine,gen]).then(function(r){
+      var up=(r[0]||[]).filter(function(x){ return x.email===me; }).map(function(x){ x.src='lib'; return x; });
+      var ai=(r[1]||[]).filter(function(x){ return x.email===me; }).map(function(x){
+        return { id:x.id, src:'gal', kind:'image', ai:true, name:x.prompt||'Image', mime:'image/png', thumb:x.dataUrl, ts:x.ts, w:x.w, h:x.h, size:Math.round(String(x.dataUrl||'').length*0.75) };
+      });
+      return up.concat(ai).sort(function(a,b){ return b.ts-a.ts; });
+    });
+  }
+
+  // ---- capture: everything the person sends (photo, video, document) is kept ----
+  function chatInfo(){
+    try{
+      var d=JSON.parse(localStorage.getItem('aviqo_chats_'+owner())||'null'); if(!d||!d.current) return {};
+      var c=(d.chats||[]).filter(function(x){ return x.id===d.current; })[0];
+      return c?{ chatId:c.id, chatTitle:c.title||'' }:{};
+    }catch(e){ return {}; }
+  }
+  window.aviqoLibraryCapture=function(image,file){
+    var picked=window.__aviqoPicked||null, info=chatInfo(), item;
+    if(image && image.dataUrl){
+      var isVid=!!image.isVideo;
+      var nm=isVid?(image.name||'Video'):((picked&&/\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(picked.name||''))?picked.name:'Image');
+      var sz=(picked&&picked.name===image.name&&isVid)?picked.size:Math.round(String(image.data||'').length*0.75);
+      item={ kind:isVid?'video':'image', name:nm, mime:image.mimeType||'image/jpeg', size:sz, thumb:image.dataUrl, note:isVid?((image.frames||'')+' frames from a '+Math.round(image.duration||0)+' s video'):'' };
+    } else if(file && file.name){
+      var text=String(file.text||'').slice(0,40000), same=picked&&picked.name===file.name;
+      item={ kind:'file', name:file.name, mime:(same&&picked.type)||'', size:same?picked.size:text.length, text:text, blob:(same&&picked.size<=8*1024*1024)?picked:null };
+    } else return;
+    item.email=uemail(); item.ts=Date.now(); item.chatId=info.chatId||''; item.chatTitle=info.chatTitle||'';
+    item.sig=item.kind+'|'+item.name+'|'+item.size+'|'+item.chatId;
+    item.id=item.ts+'-'+Math.random().toString(36).slice(2,8);
+    tx(libDb,'items','readonly',function(s){ return s.getAll(); }).then(function(all){
+      var dup=(all||[]).some(function(x){ return x.email===item.email && x.sig===item.sig; });
+      if(dup) return;
+      return tx(libDb,'items','readwrite',function(s){ return s.put(item); }).then(prune);
+    }).then(function(){ if(!panel.hidden) refresh(); }).catch(function(){});
+  };
+  function prune(){
+    return tx(libDb,'items','readonly',function(s){ return s.getAll(); }).then(function(all){
+      var me=uemail(), mine=(all||[]).filter(function(x){ return x.email===me; }).sort(function(a,b){ return b.ts-a.ts; });
+      var total=0, drop=[]; mine.forEach(function(x,i){ total+=(x.blob?x.blob.size:0)+String(x.thumb||'').length; if(i>=MAX_ITEMS||total>MAX_BYTES) drop.push(x.id); });
+      if(!drop.length) return;
+      return tx(libDb,'items','readwrite',function(s){ drop.forEach(function(id){ s.delete(id); }); });
+    });
+  }
+
+  // ---- list ----
+  var COLORS={pdf:'#d93025',docx:'#2b5fd9',xlsx:'#1e8e4e',csv:'#1e8e4e',tsv:'#1e8e4e',txt:'#6b7280',md:'#6b7280',json:'#b7791f'};
+  function ext(n){ var m=/\.([A-Za-z0-9]+)$/.exec(n||''); return m?m[1].toLowerCase():'file'; }
+  function matches(x){
+    if(tab!=='all' && x.kind!==tab) return false;
+    if(!q) return true;
+    return (String(x.name||'')+' '+String(x.chatTitle||'')+' '+ext(x.name)+' '+(x.ai?'ai created':'uploaded')).toLowerCase().indexOf(q)>-1;
+  }
+  var ICON_DL='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
+  var ICON_DEL='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+  function tileHtml(x,i){
+    var th, badge='';
+    if(x.kind==='file'){ var e=ext(x.name); th='<span class="lib-ext" style="background:'+(COLORS[e]||'#7c3aed')+'">'+esc(e.slice(0,4).toUpperCase())+'</span>'; badge=''; }
+    else { th='<img alt="" loading="lazy" decoding="async" src="'+x.thumb+'">'; badge=x.kind==='video'?'<span class="lib-badge">Video</span>':(x.ai?'<span class="lib-badge">Created</span>':''); }
+    var sub=x.kind==='file'?(ext(x.name).toUpperCase()+' · '+kb(x.size)):when(x.ts);
+    return '<div class="lib-tile" role="button" tabindex="0" data-i="'+i+'" aria-label="'+esc(x.name)+'">'
+      +'<div class="lib-th">'+th+badge+'<span class="lib-act"><button type="button" class="lib-ib2" data-dl="'+i+'" aria-label="Download" title="Download">'+ICON_DL+'</button><button type="button" class="lib-ib2" data-del="'+i+'" aria-label="Delete" title="Delete">'+ICON_DEL+'</button></span></div>'
+      +'<div class="lib-cap"><span class="lib-name">'+esc(x.name)+'</span><span class="lib-meta2">'+esc(sub)+'</span></div></div>';
+  }
+  function render(){
+    tabsEl.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b.dataset.t===tab); });
+    var list=items.filter(matches); bodyEl._list=list;
+    if(!list.length){
+      bodyEl.innerHTML='<div class="lib-empty">'+(items.length?'Nothing matches your search.':'Your library is empty.<br>Images you create and files you upload in chats will appear here.')+'</div>'; return;
+    }
+    var html='', last=-1, open=false;
+    list.forEach(function(x,i){
+      var k=monthKey(x.ts);
+      if(k!==last){ if(open) html+='</div>'; html+='<div class="lib-month">'+esc(monthLabel(x.ts))+'</div><div class="lib-grid">'; last=k; open=true; }
+      html+=tileHtml(x,i);
+    });
+    bodyEl.innerHTML=html+(open?'</div>':'');
+  }
+  function refresh(){ return loadAll().then(function(a){ items=a; render(); }).catch(function(){ bodyEl.innerHTML='<div class="lib-empty">Your browser blocked saved files here, so the library is unavailable.</div>'; }); }
+
+  // ---- download / delete / viewer ----
+  function fileName(x){
+    if(x.kind==='image'&&x.ai) return 'aviqo-image-'+x.ts+'.png';
+    if(x.kind==='video') return (x.name||'video').replace(/\.[^.]+$/,'')+'-frames.jpg';
+    return x.name||'file';
+  }
+  function hrefFor(x){   // returns {url, revoke}
+    if(x.kind==='file'){
+      if(x.blob) return { url:URL.createObjectURL(x.blob), revoke:true, name:x.name };
+      return { url:URL.createObjectURL(new Blob([x.text||''],{type:'text/plain'})), revoke:true, name:(x.name||'file').replace(/\.[^.]+$/,'')+'.txt' };
+    }
+    return { url:x.thumb, revoke:false, name:fileName(x) };
+  }
+  function download(x){
+    var h=hrefFor(x), a=document.createElement('a'); a.href=h.url; a.download=h.name; document.body.appendChild(a); a.click(); a.remove();
+    if(h.revoke) setTimeout(function(){ URL.revokeObjectURL(h.url); },4000);
+  }
+  function remove(x){
+    if(!window.confirm('Delete "'+String(x.name).slice(0,60)+'" from your library?')) return Promise.resolve(false);
+    var p = x.src==='gal' ? tx(galDb,'imgs','readwrite',function(s){ return s.delete(x.id); }) : tx(libDb,'items','readwrite',function(s){ return s.delete(x.id); });
+    return p.then(function(){ return true; }).catch(function(){ alert('Could not delete this item.'); return false; });
+  }
+  function chatExists(id){
+    if(!id) return false;
+    try{ var d=JSON.parse(localStorage.getItem('aviqo_chats_'+owner())||'null'); return !!(d&&(d.chats||[]).some(function(c){ return c.id===id; })); }catch(e){ return false; }
+  }
+  function openView(x){
+    cur=x; lastFocus=document.activeElement;
+    if(curUrl){ URL.revokeObjectURL(curUrl); curUrl=null; }
+    if(x.kind==='file'){
+      media.innerHTML='<pre></pre>'; media.firstChild.textContent=(x.text||'(No text preview)').slice(0,6000)+((x.text||'').length>6000?'\n…':'');
+    } else media.innerHTML='<img alt="">';
+    if(x.kind!=='file'){ var im=media.firstChild; im.src=x.thumb; im.alt=String(x.name||'').slice(0,120); }
+    tTitle.textContent=x.name||'';
+    tInfo.textContent=(x.kind==='file'?ext(x.name).toUpperCase()+' · '+kb(x.size)+' · ':x.kind==='video'?'Video · '+(x.note||'')+' · ':x.ai?'Created by AI · ':'Image · ')+when(x.ts);
+    tFrom.textContent=x.chatTitle?'From chat: '+x.chatTitle:'';
+    var h=hrefFor(x); dl.href=h.url; dl.download=h.name; if(h.revoke) curUrl=h.url;
+    dl.textContent=x.kind==='file'&&!x.blob?'Download text':(x.kind==='video'?'Download frames':'Download');
+    openChatBtn.hidden=!chatExists(x.chatId);
+    view.hidden=false; document.getElementById('libClose').focus();
+  }
+  function closeView(){
+    view.hidden=true; cur=null; media.innerHTML='';
+    if(curUrl){ URL.revokeObjectURL(curUrl); curUrl=null; }
+    if(lastFocus&&lastFocus.focus) try{ lastFocus.focus(); }catch(e){}
+  }
+  document.getElementById('libClose').addEventListener('click',closeView);
+  view.addEventListener('click',function(e){ if(e.target===view) closeView(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!view.hidden){ e.stopPropagation(); closeView(); } },true);
+  delBtn.addEventListener('click',function(){ var x=cur; if(!x) return; remove(x).then(function(ok){ if(ok){ closeView(); refresh(); } }); });
+  openChatBtn.addEventListener('click',function(){
+    var id=cur&&cur.chatId; if(!id||!window.aviqoOpenChat) return;
+    closeView(); close(); try{ window.aviqoOpenChat(id); }catch(e){}
+  });
+
+  bodyEl.addEventListener('click',function(e){
+    var list=bodyEl._list||[];
+    var d=e.target.closest('[data-dl]'); if(d){ e.stopPropagation(); var x=list[+d.dataset.dl]; if(x) download(x); return; }
+    var r=e.target.closest('[data-del]'); if(r){ e.stopPropagation(); var y=list[+r.dataset.del]; if(y) remove(y).then(function(ok){ if(ok) refresh(); }); return; }
+    var t=e.target.closest('.lib-tile'); if(t&&list[+t.dataset.i]) openView(list[+t.dataset.i]);
+  });
+  bodyEl.addEventListener('keydown',function(e){
+    if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('lib-tile')){ e.preventDefault(); e.target.click(); }
+  });
+  tabsEl.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; tab=b.dataset.t; render(); });
+  searchEl.addEventListener('input',function(){ q=searchEl.value.trim().toLowerCase(); render(); });
+
+  // ---- show / hide like the other sidebar pages ----
+  function hideOthers(){
+    ['ccProjects','ccPlugins','ccImages'].forEach(function(id){ var el=document.getElementById(id); if(el) el.hidden=true; });
+    ['ccProjectsLink','ccPluginsLink','ccImagesLink'].forEach(function(id){ var el=document.getElementById(id); if(el) el.classList.remove('active'); });
+  }
+  function open(){ hideOthers(); panel.hidden=false; link.classList.add('active'); bodyEl.innerHTML='<div class="lib-empty">Loading…</div>'; refresh(); }
+  function close(){ panel.hidden=true; link.classList.remove('active'); }
+  link.addEventListener('click',function(){ panel.hidden?open():close(); });
+  document.getElementById('ccSide').addEventListener('click',function(e){
+    if(!panel.hidden && !e.target.closest('#ccLibraryLink') && e.target.closest('.cc-link,.cc-recents')) close();
+  });
+  ['ccProjectsLink','ccPluginsLink','ccImagesLink','ccNewChat'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('click',close); });
 })();
 </script>
 <!-- Scroll to latest message button -->
