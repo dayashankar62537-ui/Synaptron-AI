@@ -2155,6 +2155,17 @@ window.aviqoJoinResults = function(res, from){
   return out;
 };
 </script>
+<style id="aviqo-video-css">
+.cc .vid-card{width:min(100%,560px);}
+.cc .vid-skel{box-sizing:border-box;width:100%;aspect-ratio:var(--ar,16 / 9);max-height:min(60vh,420px);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:16px;font-size:14px;color:var(--muted,#6b6b66);background:linear-gradient(110deg,var(--surface) 30%,var(--surface-2) 50%,var(--surface) 70%);background-size:220% 100%;animation:vidShimmer 1.8s linear infinite;}
+.cc .vid-skel small{font-size:12.5px;opacity:.85;}
+.cc .vid-skel b{color:var(--text);font-variant-numeric:tabular-nums;}
+.cc .vid-spin{width:30px;height:30px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--text,#111);animation:vidSpin .9s linear infinite;}
+.cc .vid-player{display:block;width:100%;aspect-ratio:var(--ar,16 / 9);max-height:min(66vh,520px);border-radius:12px;background:#000;}
+@keyframes vidShimmer{to{background-position:-220% 0;}}
+@keyframes vidSpin{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){.cc .vid-skel,.cc .vid-spin{animation:none;}}
+</style>
 <style id="aviqo-library-css">
 .lib-sub{margin:-4px 0 14px;color:var(--muted,#6b6b66);font-size:14px;}
 .lib-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:6px;}
@@ -2186,7 +2197,7 @@ window.aviqoJoinResults = function(res, from){
 .lib-card{position:relative;width:min(920px,100%);max-height:92vh;background:var(--bg,#fff);color:var(--text,#111);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.35);}
 .lib-x{position:absolute;right:12px;top:10px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:1;cursor:pointer;z-index:2;}
 .lib-media{background:var(--surface-2);flex:1 1 auto;min-height:160px;display:grid;place-items:center;overflow:auto;}
-.lib-media img{max-width:100%;max-height:64vh;display:block;object-fit:contain;}
+.lib-media img,.lib-media video{max-width:100%;max-height:64vh;display:block;object-fit:contain;}
 .lib-media pre{margin:0;padding:18px 20px;width:100%;max-height:56vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);}
 .lib-meta{padding:14px 20px 18px;border-top:1px solid var(--border);}
 .lib-meta h3{margin:0 0 4px;font-size:16px;font-weight:600;overflow-wrap:anywhere;}
@@ -4485,41 +4496,137 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
     }).finally(()=>{ refreshCredits(); });
   }
 
-  // Real video generation via Luma AI — this is a slow, async job:
-  // start it, then poll until it's ready.
+  // ---- Video generation: real text-to-video through /api/generate-video. Each video is its own card. ----
+  // A video takes 1 to 3 minutes. The server answers "still working" every ~55 s and the page asks again
+  // (same job) until the video arrives, so one long wait never hits a server time limit.
   function detectVideoIntent(raw){
-    return /\b(generate|create|make)\b.*\bvideo\b/i.test(raw) || /\bvideo\s+of\b/i.test(raw);
+    const t = String(raw || '').toLowerCase();
+    const noun = /\b(video|videos|vdo|clip|reel|reels|animation|animated|timelapse|time-lapse)\b|वीडियो/;
+    const verb = /\b(generate|create|make|produce|render|animate|banao|banaao|banaiye|bana|bnao|bnaiye|dikhao|chahiye)\b|बनाओ|बनाइए|बनाएं/;
+    // text tasks about videos (script, idea, caption, how to edit ...) are normal chat answers
+    const textTask = /\b(script|scripts|idea|ideas|caption|captions|title|titles|description|tutorial|how to|how do|kaise|editing|edit|editor|software|download|upload|summari[sz]e|transcript|transcribe|explain|watch|thumbnail|subtitle|subtitles|plan|outline|storyboard|review|recommend|suggest|best|reaction)\b/;
+    if(textTask.test(t)) return false;
+    if(/\b(video|clip)\s+of\b/.test(t)) return true;
+    return noun.test(t) && verb.test(t);
   }
-
-  async function startVideo(prompt){
-    const res = await fetch('/api/video-start', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ prompt })
-    });
-    const data = await res.json();
-    if(!res.ok) throw new Error(data && data.error ? data.error : 'Could not start video generation');
-    return data.id;
+  function videoOptsFromText(raw){
+    const t = String(raw || '').toLowerCase();
+    const aspect = /\b(9:16|reel|reels|shorts|story|stories|portrait|vertical|tiktok)\b/.test(t) ? '9:16' : '16:9';
+    const m = t.match(/\b(\d{1,2})\s*[- ]?\s*(?:sec|secs|second|seconds|s)\b/);
+    const seconds = m ? Math.min(8, Math.max(2, parseInt(m[1], 10))) : 5;
+    return { aspect: aspect, seconds: seconds };
   }
-
-  async function pollVideo(id){
-    for(let i=0; i<40; i++){ // up to ~3.3 minutes
-      await new Promise(r=>setTimeout(r, 5000));
-      const res = await fetch('/api/video-status?id=' + encodeURIComponent(id));
-      const data = await res.json();
-      if(!res.ok) throw new Error(data && data.error ? data.error : 'Could not check video status');
-      if(data.state === 'completed' && data.video) return data.video;
-      if(data.state === 'failed') throw new Error(data.failure_reason || 'Video generation failed');
+  const VIDEO_MAX_ATTEMPTS = 6;   // about 5 minutes in total
+  const vidSleep = (ms) => new Promise(r => setTimeout(r, ms));
+  async function generateVideo(prompt, aspect, seconds){
+    let jobId = null, lastErr = null;
+    for(let attempt = 1; attempt <= VIDEO_MAX_ATTEMPTS; attempt++){
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 66000);
+      let res;
+      try{
+        res = await fetch('/api/generate-video', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ prompt: prompt, aspect: aspect, seconds: seconds, jobId: jobId, user: { email: currentUserEmail() } }),
+          signal: ctrl.signal
+        });
+      }catch(e){
+        clearTimeout(timer); lastErr = e;
+        if(attempt < VIDEO_MAX_ATTEMPTS){ await vidSleep(2000); continue; }   // network blip or a slow call: ask again, same job
+        throw (e && e.name === 'AbortError') ? new Error('The video is taking too long. Please try again.') : e;
+      }
+      clearTimeout(timer);
+      const type = res.headers.get('content-type') || '';
+      jobId = res.headers.get('x-job-id') || jobId;
+      if(res.ok && type.indexOf('video/') === 0){
+        try{
+          const blob = await res.blob();
+          if(blob.size > 1000) return { blob: blob, jobId: jobId };
+        }catch(e){ lastErr = e; }
+        if(attempt < VIDEO_MAX_ATTEMPTS){ await vidSleep(1500); continue; }     // the download broke: ask again (not charged twice)
+        throw new Error('The video download was interrupted. Please try again.');
+      }
+      const data = await res.json().catch(() => null);
+      if(res.status === 202 && data && data.pending){ jobId = data.jobId || jobId; continue; }
+      const err = new Error((data && data.error) || ('The video service returned HTTP ' + res.status + '.'));
+      err.upgrade = !!(data && data.upgrade); err.status = res.status;
+      throw err;
     }
-    throw new Error('Video is taking longer than expected — please check back later');
+    throw lastErr || new Error('The video is taking too long. Please try again.');
   }
-
-  function addAiVideo(videoUrl, caption){
-    ccLog({ r:'a', t: '[Generated video]' });
+  function makeVidMsg(){
     const div = document.createElement('div');
-    div.className = 'msg';
-    div.innerHTML = `<div class="av"><img src="${logoSrc}" alt=""></div><div><div class="bubble"><video src="${videoUrl}" controls style="display:block; max-width:220px; border-radius:10px; margin-bottom:8px;"></video>${caption}</div></div></div>`;
+    div.className = 'msg img-msg';
+    div.innerHTML = `<div class="av"><img src="${logoSrc}" alt=""></div><div><div class="bubble"><div class="img-card vid-card" data-status="pending"></div></div></div>`;
     body.appendChild(div);
     scrollBottom();
+    return div;
+  }
+  function fmtClock(s){ return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function renderVidCard(msgEl, m){
+    const card = msgEl.querySelector('.vid-card');
+    if(msgEl._vidTimer){ clearInterval(msgEl._vidTimer); msgEl._vidTimer = null; }
+    card.dataset.status = m.status;
+    card.textContent = '';
+    const ar = m.aspect === '9:16' ? '9 / 16' : '16 / 9';
+    card.style.setProperty('--ar', ar);
+    const head = document.createElement('div'); head.className = 'img-head';
+    const st = document.createElement('span'); st.className = 'img-status ' + m.status;
+    st.textContent = m.status === 'pending' ? 'Creating video…' : (m.status === 'done' ? 'Video ready' : 'Failed');
+    const meta = document.createElement('span');
+    meta.textContent = m.aspect + ' · ' + m.seconds + ' s';
+    head.append(st, meta); card.appendChild(head);
+    const actions = document.createElement('div'); actions.className = 'img-actions';
+    if(m.status === 'pending'){
+      const sk = document.createElement('div'); sk.className = 'vid-skel';
+      sk.innerHTML = '<div class="vid-spin"></div><div>Creating your video… <b class="vid-clock">0:00</b><br><small>This usually takes 1 to 3 minutes. Please keep this page open.</small></div>';
+      card.appendChild(sk);
+      const t0 = m.t0 || Date.now(); const clock = sk.querySelector('.vid-clock');
+      msgEl._vidTimer = setInterval(() => { clock.textContent = fmtClock(Math.round((Date.now() - t0) / 1000)); }, 1000);
+      scrollBottom();
+      return;
+    }
+    if(m.status === 'done'){
+      const v = document.createElement('video'); v.className = 'vid-player'; v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = m.url;
+      card.appendChild(v);
+      const dl = document.createElement('a'); dl.className = 'img-dl'; dl.href = m.url; dl.download = 'aviqo-video-' + Date.now() + '.mp4'; dl.textContent = 'Download MP4';
+      const regen = document.createElement('button'); regen.type = 'button'; regen.className = 'img-regen'; regen.textContent = 'Regenerate';
+      regen.addEventListener('click', () => runVideo(m.prompt, { aspect: m.aspect, seconds: m.seconds }));
+      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'img-edit'; edit.textContent = 'Edit prompt';
+      edit.addEventListener('click', () => { input.value = m.prompt; autoGrow(); input.focus(); });
+      actions.append(dl, regen, edit); card.appendChild(actions);
+      scrollBottom();
+      return;
+    }
+    const err = document.createElement('div'); err.className = 'img-err'; err.textContent = m.error || 'The video could not be created.'; card.appendChild(err);
+    const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'img-edit'; edit.textContent = 'Edit prompt';
+    edit.addEventListener('click', () => { input.value = m.prompt; autoGrow(); input.focus(); });
+    actions.appendChild(edit);
+    if(!m.upgrade){
+      const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'img-retry'; retry.textContent = 'Retry';
+      retry.addEventListener('click', () => runVideo(m.prompt, { aspect: m.aspect, seconds: m.seconds, msg: msgEl }));
+      actions.prepend(retry);
+    }
+    card.appendChild(actions);
+  }
+  function runVideo(prompt, opts){
+    opts = opts || {};
+    const auto = videoOptsFromText(prompt);
+    const aspect = opts.aspect || auto.aspect, seconds = opts.seconds || auto.seconds;
+    const msgEl = opts.msg || makeVidMsg();
+    const m = { prompt: prompt, aspect: aspect, seconds: seconds, status: 'pending', t0: Date.now() };
+    renderVidCard(msgEl, m);
+    generateVideo(prompt.slice(0, 500), aspect, seconds).then(out => {
+      m.status = 'done'; m.url = URL.createObjectURL(out.blob);
+      renderVidCard(msgEl, m);
+      ccLog({ r:'a', t: '[Generated video] ' + prompt });
+      try{ if(window.aviqoLibraryAddVideo) window.aviqoLibraryAddVideo({ prompt: prompt, blob: out.blob, seconds: seconds, aspect: aspect }); }catch(e){}
+      refreshCredits();
+    }).catch(e => {
+      m.status = 'error'; m.error = (e && e.message) || 'The video could not be created.'; m.upgrade = !!(e && e.upgrade);
+      renderVidCard(msgEl, m);
+      if(m.upgrade) addUpgradeMsg();
+    });
   }
 
   // ---- Automatic mode detection: the user no longer picks a mode ----
@@ -4528,6 +4635,7 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
     if(currentMode === 'teacher') return 'teacher';
     if(hasImage || hasFile) return 'file';
     if(detectImageIntent(text, 'quick')) return 'quick';
+    if(detectVideoIntent(text)) return 'quick';
     const has = function(re){ return re.test(t); };
     if(has(/```|\b(code|coding|bug|debug|function|script|python|javascript|java|html|css|sql|react|node|api|flask|django|error|exception|compile|regex|algorithm|program)\b|\bcode (likh|bana)/)) return 'coding';
     if(has(/\b(deep research|detailed report|research report|market (analysis|outlook|size)|in-depth|full report)\b/)) return 'deep';
@@ -4873,17 +4981,9 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
       return;
     }
 
-    // If the user is asking to generate a video, start the job and poll
-    // until it's ready — this can take a minute or two.
+    // Video request: make the video in its own card (1 to 3 minutes).
     if(mediaOk && !imageToSend && !fileToSend && trimmed && detectVideoIntent(trimmed)){
-      addAiMsg("On it — generating your video. This usually takes 30-90 seconds, hang tight...");
-      startVideo(trimmed).then(id=>{
-        return pollVideo(id);
-      }).then(videoUrl=>{
-        addAiVideo(videoUrl, 'Here\'s your video! Want a different style or scene?');
-      }).catch(err=>{
-        addAiMsg("I couldn't generate that video (" + err.message + "). Please try again in a moment.");
-      });
+      runVideo(trimmed);
       return;
     }
 
@@ -7292,7 +7392,7 @@ var ART=[
   var bodyEl=document.getElementById('libBody'), tabsEl=document.getElementById('libTabs'), searchEl=document.getElementById('libSearch');
   var view=document.getElementById('libView'), media=document.getElementById('libMedia'), tTitle=document.getElementById('libTitle'), tInfo=document.getElementById('libInfo'), tFrom=document.getElementById('libFrom');
   var dl=document.getElementById('libDl'), openChatBtn=document.getElementById('libOpenChat'), delBtn=document.getElementById('libDel');
-  var tab='all', q='', items=[], cur=null, curUrl=null, lastFocus=null;
+  var tab='all', q='', items=[], cur=null, curUrl=null, mediaUrl=null, lastFocus=null;
   var LIB=null, GAL=null, MAX_ITEMS=200, MAX_BYTES=300*1024*1024;
 
   function uemail(){ try{ var u=JSON.parse(localStorage.getItem('aviqo_user')||'null'); return (u&&u.email)||''; }catch(e){ return ''; } }
@@ -7357,6 +7457,28 @@ var ART=[
       return tx(libDb,'items','readwrite',function(s){ return s.put(item); }).then(prune);
     }).then(function(){ if(!panel.hidden) refresh(); }).catch(function(){});
   };
+  function makePoster(blob){
+    return new Promise(function(res){
+      var v=document.createElement('video'), u=URL.createObjectURL(blob), fin=false;
+      v.muted=true; v.preload='auto'; v.playsInline=true; v.src=u;
+      function done(d){ if(fin) return; fin=true; clearTimeout(to); URL.revokeObjectURL(u); res(d||''); }
+      var to=setTimeout(function(){ done(''); },8000);
+      v.onloadeddata=function(){ try{ v.currentTime=Math.min(0.3,(v.duration||1)/2); }catch(e){ done(''); } };
+      v.onseeked=function(){ try{ var w=320, hh=Math.round(w*(v.videoHeight||9)/(v.videoWidth||16)), c=document.createElement('canvas'); c.width=w; c.height=hh; c.getContext('2d').drawImage(v,0,0,w,hh); done(c.toDataURL('image/jpeg',0.8)); }catch(e){ done(''); } };
+      v.onerror=function(){ done(''); };
+    });
+  }
+  window.aviqoLibraryAddVideo=function(o){
+    if(!o||!o.blob) return;
+    var info=chatInfo(), me=uemail();
+    makePoster(o.blob).then(function(thumb){
+      var ts=Date.now();
+      var item={ id:ts+'-'+Math.random().toString(36).slice(2,8), kind:'video', ai:true, name:String(o.prompt||'Video').slice(0,200), mime:o.blob.type||'video/mp4', size:o.blob.size, thumb:thumb,
+        blob:o.blob.size<=40*1024*1024?o.blob:null, note:(o.seconds||'')+' s video', email:me, ts:ts, chatId:info.chatId||'', chatTitle:info.chatTitle||'' };
+      item.sig='aivideo|'+item.name+'|'+item.size;
+      return tx(libDb,'items','readwrite',function(s){ return s.put(item); }).then(prune);
+    }).then(function(){ if(!panel.hidden) refresh(); }).catch(function(){});
+  };
   function prune(){
     return tx(libDb,'items','readonly',function(s){ return s.getAll(); }).then(function(all){
       var me=uemail(), mine=(all||[]).filter(function(x){ return x.email===me; }).sort(function(a,b){ return b.ts-a.ts; });
@@ -7379,7 +7501,7 @@ var ART=[
   function tileHtml(x,i){
     var th, badge='';
     if(x.kind==='file'){ var e=ext(x.name); th='<span class="lib-ext" style="background:'+(COLORS[e]||'#7c3aed')+'">'+esc(e.slice(0,4).toUpperCase())+'</span>'; badge=''; }
-    else { th='<img alt="" loading="lazy" decoding="async" src="'+x.thumb+'">'; badge=x.kind==='video'?'<span class="lib-badge">Video</span>':(x.ai?'<span class="lib-badge">Created</span>':''); }
+    else { th=x.thumb?'<img alt="" loading="lazy" decoding="async" src="'+x.thumb+'">':'<span class="lib-ext" style="background:#334155;font-size:22px">&#9654;</span>'; badge=x.kind==='video'?'<span class="lib-badge">'+(x.ai?'AI video':'Video')+'</span>':(x.ai?'<span class="lib-badge">Created</span>':''); }
     var sub=x.kind==='file'?(ext(x.name).toUpperCase()+' · '+kb(x.size)):when(x.ts);
     return '<div class="lib-tile" role="button" tabindex="0" data-i="'+i+'" aria-label="'+esc(x.name)+'">'
       +'<div class="lib-th">'+th+badge+'<span class="lib-act"><button type="button" class="lib-ib2" data-dl="'+i+'" aria-label="Download" title="Download">'+ICON_DL+'</button><button type="button" class="lib-ib2" data-del="'+i+'" aria-label="Delete" title="Delete">'+ICON_DEL+'</button></span></div>'
@@ -7408,6 +7530,7 @@ var ART=[
     return x.name||'file';
   }
   function hrefFor(x){   // returns {url, revoke}
+    if(x.kind==='video' && x.blob) return { url:URL.createObjectURL(x.blob), revoke:true, name:'aviqo-video-'+x.ts+'.mp4' };
     if(x.kind==='file'){
       if(x.blob) return { url:URL.createObjectURL(x.blob), revoke:true, name:x.name };
       return { url:URL.createObjectURL(new Blob([x.text||''],{type:'text/plain'})), revoke:true, name:(x.name||'file').replace(/\.[^.]+$/,'')+'.txt' };
@@ -7430,21 +7553,25 @@ var ART=[
   function openView(x){
     cur=x; lastFocus=document.activeElement;
     if(curUrl){ URL.revokeObjectURL(curUrl); curUrl=null; }
-    if(x.kind==='file'){
+    if(mediaUrl){ URL.revokeObjectURL(mediaUrl); mediaUrl=null; }
+    if(x.kind==='video' && x.blob){
+      media.innerHTML='<video controls playsinline preload="metadata"></video>'; var vv=media.firstChild; mediaUrl=URL.createObjectURL(x.blob); vv.src=mediaUrl; if(x.thumb) vv.poster=x.thumb;
+    } else if(x.kind==='file'){
       media.innerHTML='<pre></pre>'; media.firstChild.textContent=(x.text||'(No text preview)').slice(0,6000)+((x.text||'').length>6000?'\n…':'');
     } else media.innerHTML='<img alt="">';
-    if(x.kind!=='file'){ var im=media.firstChild; im.src=x.thumb; im.alt=String(x.name||'').slice(0,120); }
+    if(x.kind!=='file' && !(x.kind==='video' && x.blob)){ var im=media.firstChild; im.src=x.thumb; im.alt=String(x.name||'').slice(0,120); }
     tTitle.textContent=x.name||'';
-    tInfo.textContent=(x.kind==='file'?ext(x.name).toUpperCase()+' · '+kb(x.size)+' · ':x.kind==='video'?'Video · '+(x.note||'')+' · ':x.ai?'Created by AI · ':'Image · ')+when(x.ts);
+    tInfo.textContent=(x.kind==='file'?ext(x.name).toUpperCase()+' · '+kb(x.size)+' · ':x.kind==='video'?(x.ai?'Created by AI · ':'Video · ')+(x.note||'')+' · ':x.ai?'Created by AI · ':'Image · ')+when(x.ts);
     tFrom.textContent=x.chatTitle?'From chat: '+x.chatTitle:'';
     var h=hrefFor(x); dl.href=h.url; dl.download=h.name; if(h.revoke) curUrl=h.url;
-    dl.textContent=x.kind==='file'&&!x.blob?'Download text':(x.kind==='video'?'Download frames':'Download');
+    dl.textContent=x.kind==='file'&&!x.blob?'Download text':(x.kind==='video'&&!x.blob?'Download frames':'Download');
     openChatBtn.hidden=!chatExists(x.chatId);
     view.hidden=false; document.getElementById('libClose').focus();
   }
   function closeView(){
     view.hidden=true; cur=null; media.innerHTML='';
     if(curUrl){ URL.revokeObjectURL(curUrl); curUrl=null; }
+    if(mediaUrl){ URL.revokeObjectURL(mediaUrl); mediaUrl=null; }
     if(lastFocus&&lastFocus.focus) try{ lastFocus.focus(); }catch(e){}
   }
   document.getElementById('libClose').addEventListener('click',closeView);
