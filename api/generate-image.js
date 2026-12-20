@@ -32,6 +32,8 @@
 // that is strong at text (for example gptimage; it costs more Pollen than flux.1-schnell).
 
 // Vercel default timeout is too short for an image model. Keep this above BUDGET_MS.
+import { randomBytes } from 'node:crypto';
+
 export const config = { maxDuration: 60 };
 
 const MODEL = (process.env.POLLINATIONS_MODEL || '').trim() || 'black-forest-labs/flux.1-schnell';
@@ -423,7 +425,217 @@ async function handleImage(req, res, state) {
   });
 }
 
+
+// =====================================================================
+// VIDEO: the same endpoint also makes short videos (body { kind:'video', ... }), so the project does
+// not need an extra Vercel function (the Hobby plan allows only 12).
+//   POST { kind:'video', prompt, aspect:'16:9'|'9:16', seconds:2-8, jobId?, user:{email} }
+//     200 + video/mp4  the finished video (streamed)
+//     202 { pending, jobId }  still being made: the browser asks again with the same jobId
+//   GET ?kind=video  returns the video settings.
+// Extra env: POLLINATIONS_VIDEO_MODEL (comma list, default seedance,wan,veo), VIDEO_CREDITS (8),
+//   VIDEO_DAILY_LIMIT (2), VIDEO_PAID_DAILY_LIMIT (20), VIDEO_MAX_SECONDS (8).
+// Credits are charged once, only after the video exists, and never twice for the same jobId.
+// =====================================================================
+const VIDEO_MAX_PROMPT = 500;
+const VIDEO_BUDGET_MS = envNum('VIDEO_BUDGET_MS', 52000, 1000, 56000);   // one call, leaves room under maxDuration
+const VIDEO_COST = envNum('VIDEO_CREDITS', 8, 1, 100);
+const VIDEO_DAILY_LIMIT = envNum('VIDEO_DAILY_LIMIT', 2, 1, 50);
+const PAID_DAILY_LIMIT = envNum('VIDEO_PAID_DAILY_LIMIT', 20, 1, 500);
+const VIDEO_MAX_SECONDS = envNum('VIDEO_MAX_SECONDS', 8, 2, 15);
+const VIDEO_DEFAULT_SECONDS = 5;
+const VIDEO_MODELS = (process.env.POLLINATIONS_VIDEO_MODEL || 'seedance,wan,veo').split(',').map((m) => m.trim()).filter(Boolean);
+const VIDEO_ASPECTS = ['16:9', '9:16'];
+
+const videoDayKey = (id) => 'vidday:' + id + ':' + new Date().toISOString().slice(0, 10);
+async function videosToday(id) { return Number(await redisCmd(['GET', videoDayKey(id)])) || 0; }
+async function countVideo(id) {
+  const k = videoDayKey(id);
+  const n = Number(await redisCmd(['INCR', k]));
+  if (n === 1) await redisCmd(['EXPIRE', k, '90000']);
+}
+
+// ---- helpers ----
+const VIDEO_JOB_RE = /^[a-f0-9]{16}$/;
+const seedFor = (jobId) => parseInt(jobId.slice(0, 8), 16) % 2147483647;   // same job = same request = same video
+const snapVeo = (s) => [4, 6, 8].reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a));
+
+function videoCapabilities(key) {
+  return {
+    enabled: !!(key && key.startsWith('sk_')),
+    cost: VIDEO_COST,
+    dailyLimit: VIDEO_DAILY_LIMIT,
+    aspects: VIDEO_ASPECTS,
+    defaultSeconds: VIDEO_DEFAULT_SECONDS,
+    maxSeconds: VIDEO_MAX_SECONDS,
+    models: VIDEO_MODELS
+  };
+}
+
+// Asks Pollinations for the video. Tries each model until one accepts the request (4xx = not accepted).
+// Resolves { ok:true, response, model } | { ok:false, status, message } | { pending:true } (ran out of time)
+async function requestVideo(key, prompt, aspect, seconds, jobId, deadline) {
+  const seed = seedFor(jobId);
+  const scrub = (t) => String(t || '').split(key).join('[hidden]');
+  let last = { status: 502, message: 'The video service did not answer.' };
+  for (const model of VIDEO_MODELS) {
+    const left = deadline - Date.now();
+    if (left < 3000) return { pending: true };
+    const secs = /^veo/i.test(model) ? snapVeo(seconds) : seconds;
+    const params = new URLSearchParams({ model, duration: String(secs), aspectRatio: aspect, seed: String(seed) });
+    const url = 'https://gen.pollinations.ai/video/' + encodeURIComponent(prompt) + '?' + params;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), left);
+    try {
+      const r = await fetch(url, { headers: { 'Authorization': 'Bearer ' + key }, signal: controller.signal });
+      const type = (r.headers.get('content-type') || '').split(';')[0];
+      if (r.ok && type.startsWith('video/')) { clearTimeout(timer); return { ok: true, response: r, model, clear: () => {} }; }
+      const text = (await r.text().catch(() => '')).slice(0, 300);
+      last = { status: r.ok ? 502 : r.status, message: scrub('Pollinations HTTP ' + r.status + ': ' + text) };
+      clearTimeout(timer);
+      if (r.status === 400 || r.status === 404 || r.status === 422) continue;   // this model does not take the request: try the next one
+      return { ok: false, ...last };
+    } catch (err) {
+      clearTimeout(timer);
+      if (err && err.name === 'AbortError') return { pending: true };
+      last = { status: 503, message: 'Could not reach the video service. Please try again.' };
+      return { ok: false, ...last };
+    }
+  }
+  return { ok: false, ...last };
+}
+
+async function handleVideo(req, res, state) {
+  setCors(req, res);
+  const key = (process.env.POLLINATIONS_API_KEY || '').trim();
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method === 'GET') return res.status(200).json(videoCapabilities(key));
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  if (!key.startsWith('sk_')) {
+    console.error('Video not configured: POLLINATIONS_API_KEY missing or not an sk_ key');
+    return res.status(500).json({ error: 'Video creation is not set up on this server yet.', code: 'not_configured' });
+  }
+
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = null; } }
+  body = body && typeof body === 'object' ? body : {};
+  const prompt = typeof body.prompt === 'string' ? body.prompt.replace(/\s+/g, ' ').trim() : '';
+  if (!prompt) return res.status(400).json({ error: 'Please describe the video you want.' });
+  if (prompt.length > VIDEO_MAX_PROMPT) return res.status(400).json({ error: 'The video description is too long. Keep it under 500 characters.' });
+  const aspect = VIDEO_ASPECTS.includes(body.aspect) ? body.aspect : '16:9';
+  const seconds = Math.min(VIDEO_MAX_SECONDS, Math.max(2, Math.round(Number(body.seconds)) || VIDEO_DEFAULT_SECONDS));
+  const resumed = typeof body.jobId === 'string' && VIDEO_JOB_RE.test(body.jobId);
+  const jobId = resumed ? body.jobId : randomBytes(8).toString('hex');
+
+  const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  const who = creditKeyFor(body.user, ip);
+
+  // ---- First call only: daily limit and enough credits (fail open if the store is down) ----
+  let paid = false;
+  try {
+    paid = await isPaid(who.id);
+    if (!resumed) {
+      if (who.id && (await videosToday(who.id)) >= (paid ? PAID_DAILY_LIMIT : VIDEO_DAILY_LIMIT)) {
+        return res.status(402).json({
+          error: paid ? 'You reached today\'s video limit. Please try again tomorrow.' : 'You used your ' + VIDEO_DAILY_LIMIT + ' free videos for today. Upgrade to a paid plan to make more.',
+          upgrade: !paid
+        });
+      }
+      if (!paid && (await getCredits(who.key)) < VIDEO_COST) {
+        return res.status(402).json({ error: 'You do not have enough credits for a video (it costs ' + VIDEO_COST + '). Upgrade to a paid plan to keep creating.', credits: 0, upgrade: true });
+      }
+    }
+  } catch (e) {
+    console.error('Credits store unavailable, allowing video', e && e.message);
+  }
+
+  const deadline = Date.now() + VIDEO_BUDGET_MS;
+  const result = await requestVideo(key, prompt, aspect, seconds, jobId, deadline);
+
+  if (result.pending) return res.status(202).json({ pending: true, jobId });
+  if (!result.ok) {
+    console.error('Video provider failed', JSON.stringify({ status: result.status, message: result.message, models: VIDEO_MODELS, seconds, aspect }));
+    const status = result.status === 429 ? 429 : 502;
+    return res.status(status).json({
+      error: result.status === 429 ? 'The video service is busy. Please try again in a minute.' : 'The video could not be created: ' + String(result.message || '').slice(0, 200),
+      code: result.status === 429 ? 'rate_limited' : 'provider_error'
+    });
+  }
+
+  // ---- The video exists: charge once for this jobId ----
+  let left = null;
+  try {
+    const first = (await redisCmd(['SET', 'vcharged:' + jobId, '1', 'NX', 'EX', '7200'])) === 'OK';
+    state.jobId = jobId;
+    if (first) {
+      state.claimed = true;
+      if (!paid) {
+        left = await spendCredits(who.key, VIDEO_COST);   // null = balance changed meanwhile: the video is still delivered
+        if (left !== null) { state.charged = true; state.key = who.key; }
+      }
+      if (who.id) { try { await countVideo(who.id); } catch (e) { console.error('Daily video count failed'); } }
+    } else if (!paid) {
+      left = Number(await redisCmd(['GET', who.key]));
+    }
+  } catch (e) {
+    console.error('Credits store unavailable while charging a video', e && e.message);
+  }
+
+  // ---- Stream the file to the browser ----
+  const r = result.response;
+  const type = (r.headers.get('content-type') || 'video/mp4').split(';')[0];
+  res.status(200);
+  res.setHeader('Content-Type', type);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Job-Id', jobId);
+  res.setHeader('X-Video-Model', result.model);
+  if (left !== null && Number.isFinite(left)) res.setHeader('X-Credits-Left', String(left));
+  const len = r.headers.get('content-length');
+  if (len && /^\d+$/.test(len)) res.setHeader('Content-Length', len);
+  if (!r.body) {
+    const buf = Buffer.from(await r.arrayBuffer());
+    res.setHeader('Content-Length', String(buf.length));
+    return res.end(buf);
+  }
+  const reader = r.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!res.write(value)) await new Promise((resolve) => res.once('drain', resolve));
+    }
+    return res.end();
+  } catch (e) {
+    // The download broke half way: undo the charge so the browser can ask again for free.
+    console.error('Video stream broke', e && e.message);
+    if (state.charged && state.key) { await refundCredits(state.key, VIDEO_COST); state.charged = false; }
+    if (state.claimed && state.jobId) { try { await redisCmd(['DEL', 'vcharged:' + state.jobId]); } catch (err) { /* ignore */ } }
+    try { res.destroy(e); } catch (err) { /* ignore */ }
+  }
+}
+
+
+async function wantsVideo(req) {
+  if (req.method === 'GET') return !!(req.query && req.query.kind === 'video');
+  if (req.method !== 'POST') return false;
+  let b = req.body;
+  if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }
+  return !!(b && typeof b === 'object' && b.kind === 'video');
+}
+
 export default async function handler(req, res) {
+  if (await wantsVideo(req)) {
+    const vstate = { charged: false, key: null, claimed: false, jobId: null };
+    try {
+      return await handleVideo(req, res, vstate);
+    } catch (err) {
+      console.error('video crashed', err && err.stack ? err.stack : (err && err.message));
+      if (!res.headersSent) return res.status(500).json({ error: 'Video creation failed on the server. Please try again.', code: 'server_error' });
+      try { res.destroy(err); } catch (e) { /* ignore */ }
+      return;
+    }
+  }
   const state = { charged: false, key: null };
   try {
     return await handleImage(req, res, state);
