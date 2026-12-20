@@ -556,6 +556,9 @@ async function handleVideo(req, res, state) {
   if (result.pending) return res.status(202).json({ pending: true, jobId });
   if (!result.ok) {
     console.error('Video provider failed', JSON.stringify({ status: result.status, message: result.message, models: VIDEO_MODELS, seconds, aspect }));
+    // Owner-only problems (empty Pollinations balance, bad key) are logged above; visitors get a short, calm message.
+    if (result.status === 402) return res.status(503).json({ error: 'Video creation is temporarily unavailable. Please try again later.', code: 'provider_balance' });
+    if (result.status === 401 || result.status === 403) return res.status(503).json({ error: 'Video creation is temporarily unavailable. Please try again later.', code: 'provider_auth' });
     const status = result.status === 429 ? 429 : 502;
     return res.status(status).json({
       error: result.status === 429 ? 'The video service is busy. Please try again in a minute.' : 'The video could not be created: ' + String(result.message || '').slice(0, 200),
