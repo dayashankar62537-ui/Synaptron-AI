@@ -2569,12 +2569,37 @@ async function redisCmd(cmd) {
 }
 
 // Gives a new user the starting balance (only once), then returns the balance.
-// Paid users (plan:<email> = "paid") are not charged credits.
-async function isPaidUser(key) {
+// Paid plans are written to plan:<email> by api/razorpay-webhook.js as {"tier","start","until"}.
+// The old manual value "paid" still works (no limit, no expiry).
+const PLAN_CREDITS = { basic: 500, pro: 2000, lifetime: 3000 };   // per 30 days
+const MONTH_MS = 30 * 24 * 3600000;
+
+async function getPlan(key) {
   const id = key.replace(/^credits:/, '');
-  if (id.startsWith('ip:')) return false;
+  if (id.startsWith('ip:')) return null;
   const v = await redisCmd(['GET', 'plan:' + id]);
-  return v === 'paid';
+  if (!v) return null;
+  if (v === 'paid') return { tier: 'manual' };
+  try {
+    const p = JSON.parse(v);
+    if (!PLAN_CREDITS[p.tier] || (p.until && Date.now() >= p.until)) return null;   // expired: back to Free
+    return p;
+  } catch (e) { return null; }
+}
+
+async function isPaidUser(key) { return !!(await getPlan(key)); }
+
+// Takes `cost` from this month's plan credits. Returns the usage key, or null if the month's credits are used up.
+async function spendPlanCredits(key, plan, cost) {
+  const month = Math.floor((Date.now() - (plan.start || 0)) / MONTH_MS);
+  const usedKey = 'planused:' + key.replace(/^credits:/, '') + ':' + (plan.start || 0) + ':' + month;
+  const used = Number(await redisCmd(['INCRBYFLOAT', usedKey, String(cost)]));
+  await redisCmd(['EXPIRE', usedKey, String(40 * 24 * 3600)]);
+  if (used > PLAN_CREDITS[plan.tier]) {
+    await redisCmd(['INCRBYFLOAT', usedKey, String(-cost)]);
+    return null;
+  }
+  return usedKey;
 }
 
 function creditResetKey(key) { return 'creditsreset:' + key.replace(/^credits:/, ''); }
@@ -3210,10 +3235,19 @@ async function handleChat(req, res) {
   let charged = false;
   let creditsResetIn = 0;
   let creditsBal = 0;
+  let planKey = null;          // set when this request used paid-plan credits (for refunds)
+  let planLimitHit = false;
   try {
-    const paidUser = await isPaidUser(creditId);
-    if (paidUser) {
+    const plan = await getPlan(creditId);
+    if (plan) {
       creditsLeft = undefined;
+      // Basic: every request uses credits. Pro and Lifetime: standard chats are unlimited,
+      // only premium ones (Deep Research and strong-model modes) use credits.
+      const premium = mode.search === 'deep' || mode.model === 'strong';
+      if (plan.tier === 'basic' || ((plan.tier === 'pro' || plan.tier === 'lifetime') && premium)) {
+        planKey = await spendPlanCredits(creditId, plan, cost);
+        planLimitHit = planKey === null;
+      }
     } else {
       creditsLeft = await spendCredits(creditId, cost);
       charged = creditsLeft !== null;
@@ -3226,6 +3260,9 @@ async function handleChat(req, res) {
   } catch (e) {
     console.error('Credits store unavailable, allowing reply', e && e.message);
     creditsLeft = undefined;
+  }
+  if (planLimitHit) {
+    return res.status(402).json({ error: 'You have used this month\'s plan credits. They renew with your next plan month.', credits: 0, resetIn: 0, upgrade: true });
   }
   if (creditsLeft === null) {
     return res.status(402).json({
@@ -3361,6 +3398,7 @@ async function handleChat(req, res) {
     return res.status(200).json(payload);
   } catch (err) {
     if (charged) await refundCredits(creditId, cost);
+    if (planKey) await refundCredits(planKey, cost);
     if (err && err.studyUser) return res.status(200).json({ reply: err.studyUser, mode: modeId, steps: [], sources: [], searched: false });
     if (modeId === 'study') console.error('Study turn failed:', err && (err.stack || err.message));
     return aiError(res, err);
