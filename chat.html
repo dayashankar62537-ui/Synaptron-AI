@@ -2005,38 +2005,6 @@
 .cc .cc-model-item .mi-up{flex:none; align-self:center; padding:3px 10px; border-radius:999px; background:#e8efff; color:#1d4ed8; font:500 12.5px 'Inter',sans-serif;}
 .cc .cc-model-item[data-locked="1"]{opacity:.95;}
 </style>
-<style id="aviqo-checkout">
-.cc .co-ov{position:fixed; inset:0; z-index:210; display:none; overflow:auto; background:var(--bg); color:var(--text); font-family:'Inter',system-ui,sans-serif;}
-.cc .co-ov.open{display:block;}
-.cc .co-wrap{max-width:1080px; margin:0 auto; padding:28px 24px 60px; display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:56px; align-items:start;}
-.cc .co-back{grid-column:1/-1; justify-self:start; border:0; background:transparent; color:var(--muted); font:500 14px 'Inter',sans-serif; cursor:pointer; padding:6px 0;}
-.cc .co-back:hover{color:var(--text);}
-.cc .co-h{font:600 17px 'Inter',sans-serif; margin:0 0 14px;}
-.cc .co-sec + .co-sec{margin-top:30px;}
-.cc .co-f{display:block; margin-bottom:14px;}
-.cc .co-f > span{display:block; font-size:14.5px; margin-bottom:6px;}
-.cc .co-f input, .cc .co-f select{width:100%; box-sizing:border-box; height:42px; padding:0 12px; border:1px solid transparent; border-radius:8px; background:var(--surface-2); color:var(--text); font:400 15px 'Inter',sans-serif;}
-.cc .co-f input:focus, .cc .co-f select:focus{outline:2px solid var(--text); outline-offset:0;}
-.cc .co-f input[readonly]{opacity:.7;}
-.cc .co-f.bad input{border-color:#c0392b;}
-.cc .co-row{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
-.cc .co-pay{padding:14px 16px; border:1px solid var(--border); border-radius:10px; background:var(--surface); font-size:14px; color:var(--muted); line-height:1.55;}
-.cc .co-card{position:sticky; top:24px; padding:36px 36px 30px; border:1px solid var(--border); border-radius:28px; background:var(--surface); box-shadow:0 12px 40px rgba(0,0,0,.08);}
-.cc .co-plan{font:400 38px/1.1 Georgia,'Times New Roman',serif; margin:0 0 24px;}
-.cc .co-line{display:flex; justify-content:space-between; gap:12px; padding:7px 0; font-size:15.5px; color:var(--muted);}
-.cc .co-line.tot{color:var(--text); font-weight:600; margin-top:10px; padding-top:14px; border-top:1px solid var(--border);}
-.cc .co-note{margin:20px 0; padding:16px 18px; border:1px solid var(--border); border-radius:14px; font-size:14.5px; line-height:1.55;}
-.cc .co-agree{display:flex; gap:12px; align-items:flex-start; font-size:14.5px; line-height:1.5; cursor:pointer; margin-bottom:18px;}
-.cc .co-agree input{width:20px; height:20px; margin-top:2px; flex:none; accent-color:var(--text);}
-.cc .co-go{width:100%; min-height:50px; border:0; border-radius:12px; background:var(--text); color:var(--bg); font:600 16px 'Inter',sans-serif; cursor:pointer;}
-.cc .co-go[disabled]{background:var(--surface-2); color:var(--muted); cursor:not-allowed;}
-.cc .co-err{margin:0 0 14px; padding:10px 12px; border-radius:10px; background:rgba(192,57,43,.12); color:#c0392b; font-size:14px; display:none;}
-.cc .co-err.show{display:block;}
-.cc .co-done{grid-column:1/-1; text-align:center; padding:80px 10px;}
-.cc .co-done h2{font:400 34px Georgia,serif; margin:0 0 12px;}
-.cc .co-done p{color:var(--muted); margin:0 0 24px;}
-@media (max-width:900px){ .cc .co-wrap{grid-template-columns:1fr; gap:28px; padding:18px 16px 50px;} .cc .co-card{position:static; order:-1; padding:26px 22px;} .cc .co-plan{font-size:30px;} }
-</style>
 <style id="aviqo-upgrade">
 .cc #ccPlan{cursor:pointer;}
 .cc #ccPlan::after{content:" \00b7  Upgrade"; color:#1d4ed8; text-decoration:underline; text-underline-offset:2px;}
@@ -2674,39 +2642,6 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
           <p class="up-sub" id="upSub">Unlock more models and higher usage.</p>
           <div class="up-grid" id="upGrid"></div>
           <p class="up-foot" id="upFoot"></p>
-        </div>
-      </div>
-
-      <div class="co-ov" id="coOv" role="dialog" aria-modal="true" aria-labelledby="coPlan">
-        <div class="co-wrap" id="coWrap">
-          <button class="co-back" id="coBack" type="button">&larr; Back to plans</button>
-          <form class="co-form" id="coForm" novalidate>
-            <div class="co-sec">
-              <h3 class="co-h">Billing information</h3>
-              <label class="co-f" id="coFName"><span>Full name</span><input id="coName" autocomplete="name" maxlength="120"></label>
-              <label class="co-f" id="coFEmail"><span>Email (your Aviqo account)</span><input id="coEmail" type="email" autocomplete="email" maxlength="200"></label>
-              <label class="co-f"><span>Country or region</span><select id="coCountry" disabled><option>India</option></select></label>
-              <label class="co-f" id="coFAddr"><span>Address</span><input id="coAddr" autocomplete="street-address" maxlength="300"></label>
-              <label class="co-f"><span>Business name</span><input id="coBiz" placeholder="Company (optional)" maxlength="120"></label>
-              <label class="co-f" id="coFTax"><span>GST number</span><input id="coTax" placeholder="22AAAAA0000A1Z5 (optional)" maxlength="15" style="text-transform:uppercase"></label>
-              <label class="co-f"><span>Use a different name on invoices (optional)</span><input id="coInv" maxlength="120"></label>
-            </div>
-            <div class="co-sec">
-              <h3 class="co-h">Payment method</h3>
-              <div class="co-pay">Card, UPI, net banking and wallets. After you press Subscribe, a secure Razorpay window opens to take your payment. Aviqo never sees or stores your card details.</div>
-            </div>
-          </form>
-          <aside class="co-card" id="coCard">
-            <h2 class="co-plan" id="coPlan"></h2>
-            <div class="co-line"><span id="coLbl"></span><span id="coSub"></span></div>
-            <div class="co-line"><span>Subtotal</span><span id="coSub2"></span></div>
-            <div class="co-line"><span>Tax (GST <span id="coGst">18</span>%)</span><span id="coTaxAmt"></span></div>
-            <div class="co-line tot"><span>Total due today</span><span id="coTotal"></span></div>
-            <div class="co-note" id="coNote"></div>
-            <label class="co-agree"><input type="checkbox" id="coAgree"><span id="coAgreeTxt"></span></label>
-            <p class="co-err" id="coErr" role="alert"></p>
-            <button class="co-go" id="coGo" type="button" disabled>Subscribe</button>
-          </aside>
         </div>
       </div>
 
@@ -5540,114 +5475,12 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
     { id:'pro', name:'Pro Business Plan', tag:'Everything you need to run a professional business online.', price:'$99.99', per:'/ year (~$8.33/mo)', hl:true, badge:'MOST POPULAR \u00b7 SAVE 17%', link:'https://rzp.io/rzp/vFuVsw8', btn:'Get Pro Business Yearly', feats:['Everything in Basic','Unlimited standard AI chats','2,000 premium AI credits / month','Priority 24/7 VIP support'] },
     { id:'lifetime', name:'Founder\u2019s Lifetime Deal', tag:'Pay once, keep forever. Only 100 spots available.', price:'$999.99', per:'/ one-time', badge:'LIMITED OFFER', link:'https://rzp.io/rzp/4U6gBaec', btn:'Claim Lifetime Access ($999.99)', feats:['Everything in Pro Business','3,000 premium AI credits / month, forever','Lifetime access, no monthly fees','Exclusive Founder badge','All future updates included'] }
   ];
-  // ---- Checkout page (opens from a plan card; Razorpay takes the payment) ----
-  // Prices come from the server (/api/chat?billing=plans) so the page and the charge can never disagree.
-  var CO = { plan:null, quote:null, busy:false };
-  function rupees(paise){ return '\u20b9' + (paise/100).toLocaleString('en-IN', { minimumFractionDigits:2, maximumFractionDigits:2 }); }
-  function coEl(id){ return document.getElementById(id); }
-  function coErr(msg){ var e = coEl('coErr'); e.textContent = msg || ''; e.classList.toggle('show', !!msg); }
-  function coStoredUser(){ try{ return JSON.parse(localStorage.getItem('aviqo_user') || 'null') || {}; }catch(e){ return {}; } }
-  function coSyncBtn(){ coEl('coGo').disabled = CO.busy || !coEl('coAgree').checked || !CO.quote; }
-  function loadRazorpay(){
-    return new Promise(function(ok, no){
-      if(window.Razorpay) return ok();
-      var s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      s.onload = ok; s.onerror = function(){ no(new Error('Could not load the payment window. Check your internet and try again.')); };
-      document.head.appendChild(s);
-    });
-  }
-  function coOpen(plan){
-    CO.plan = plan; CO.quote = null; CO.busy = false;
-    var u = coStoredUser();
-    coEl('coName').value = u.name || ''; coEl('coEmail').value = u.email || ''; coEl('coEmail').readOnly = !!u.email;
-    coEl('coAgree').checked = false; coErr('');
-    ['coFName','coFEmail','coFAddr','coFTax'].forEach(function(i){ coEl(i).classList.remove('bad'); });
-    coEl('coPlan').textContent = plan.name.replace(/ Plan$/, ' plan');
-    ['coSub','coSub2','coTaxAmt','coTotal'].forEach(function(i){ coEl(i).textContent = '\u2026'; });
-    coEl('coLbl').textContent = plan.name;
-    coEl('coNote').textContent = 'Loading price\u2026';
-    coEl('coOv').classList.add('open'); coSyncBtn();
-    fetch('/api/chat?billing=plans').then(function(r){ return r.json(); }).then(function(d){
-      var q = d && d.plans && d.plans[plan.id];
-      if(!d.ready || !q) throw new Error('not_ready');
-      CO.quote = q;
-      var per = q.period === 'month' ? 'month' : q.period === 'year' ? 'year' : '';
-      coEl('coLbl').textContent = plan.name + (per ? ' ' + (per === 'month' ? 'monthly' : 'yearly') : '');
-      coEl('coSub').textContent = coEl('coSub2').textContent = rupees(q.subtotal);
-      coEl('coGst').textContent = q.gstPercent; coEl('coTaxAmt').textContent = rupees(q.tax); coEl('coTotal').textContent = rupees(q.total);
-      if(per){
-        var d2 = new Date(); if(per === 'month') d2.setMonth(d2.getMonth() + 1); else d2.setFullYear(d2.getFullYear() + 1);
-        coEl('coNote').textContent = 'Your subscription will auto-renew on ' + d2.toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' }) + '. You will be charged ' + rupees(q.total) + '/' + per + ' (includes GST).';
-        coEl('coAgreeTxt').textContent = 'You agree that Aviqo will charge your payment method the amount above now and on a recurring ' + (per === 'month' ? 'monthly' : 'yearly') + ' basis until you cancel. To cancel, email helloaviqoai@gmail.com any time before the next renewal.';
-        coEl('coGo').textContent = 'Subscribe';
-      } else {
-        coEl('coNote').textContent = 'One-time payment of ' + rupees(q.total) + ' (includes GST). No renewals, no monthly fees.';
-        coEl('coAgreeTxt').textContent = 'You agree that Aviqo will charge your payment method the amount above once.';
-        coEl('coGo').textContent = 'Pay ' + rupees(q.total);
-      }
-      coSyncBtn();
-    }).catch(function(){
-      // Payments are not switched on yet on the server: fall back to the old Razorpay payment link.
-      coClose();
-      if(plan.link) window.open(plan.link, '_blank', 'noopener');
-      else window.location.href = 'mailto:helloaviqoai@gmail.com?subject=' + encodeURIComponent('Upgrade to Aviqo ' + plan.name);
-    });
-  }
-  function coClose(){ coEl('coOv').classList.remove('open'); var w = coEl('coWrap'), d = w.querySelector('.co-done'); if(d) d.remove(); [].forEach.call(w.children, function(c){ c.style.display = ''; }); }
-  function coFail(box, msg){ coEl(box).classList.add('bad'); coErr(msg); coEl(box).querySelector('input').focus(); }
-  function coDone(planId){
-    window.aviqoPlan = planId; window.aviqoPaid = true;
-    var chip = document.getElementById('ccPlan'); if(chip){ chip.textContent = CO.plan.name; chip.style.pointerEvents = 'none'; }
-    var w = coEl('coWrap'); [].forEach.call(w.children, function(c){ c.style.display = 'none'; });
-    var d = document.createElement('div'); d.className = 'co-done';
-    d.innerHTML = '<h2>You\u2019re on ' + CO.plan.name.replace(/</g,'') + '</h2><p>Payment received. Your plan is active and the credit limit no longer applies.</p><button class="co-go" style="max-width:260px" type="button">Start chatting</button>';
-    d.querySelector('button').addEventListener('click', function(){ coClose(); try{ location.reload(); }catch(e){} });
-    w.appendChild(d);
-  }
-  async function coSubmit(){
-    if(CO.busy || !CO.quote) return;
-    coErr(''); ['coFName','coFEmail','coFAddr','coFTax'].forEach(function(i){ coEl(i).classList.remove('bad'); });
-    var name = coEl('coName').value.trim(), email = coEl('coEmail').value.trim(), addr = coEl('coAddr').value.trim(), tax = coEl('coTax').value.trim().toUpperCase();
-    if(name.length < 2) return coFail('coFName', 'Please enter your full name.');
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return coFail('coFEmail', 'Please enter the email of your Aviqo account.');
-    if(addr.length < 5) return coFail('coFAddr', 'Please enter your address.');
-    if(tax && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(tax)) return coFail('coFTax', 'That GST number does not look right.');
-    CO.busy = true; coSyncBtn(); coEl('coGo').textContent = 'Please wait\u2026';
-    try{
-      var r = await fetch('/api/chat', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ action:'billing_create', plan:CO.plan.id, email:email, name:name, address:addr, business:coEl('coBiz').value, taxId:tax, invoiceName:coEl('coInv').value }) });
-      var o = await r.json().catch(function(){ return {}; });
-      if(!r.ok) throw new Error(o.error === 'not_configured' ? 'Payments are not switched on yet. Please email helloaviqoai@gmail.com.' : (o.error || 'Could not start the payment.'));
-      await loadRazorpay();
-      await new Promise(function(done, fail){
-        var opts = { key:o.key, name:o.name, description:o.description, currency:o.currency, prefill:o.prefill, theme:{ color:'#141413' },
-          handler: async function(resp){
-            try{
-              var v = await fetch('/api/chat', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(Object.assign({ action:'billing_verify' }, resp)) });
-              var vd = await v.json().catch(function(){ return {}; });
-              if(!v.ok) throw new Error((vd.error || 'We could not confirm the payment.') + ' If money was deducted, your plan will switch on automatically within a few minutes, or email helloaviqoai@gmail.com.');
-              coDone(vd.plan); done();
-            }catch(e){ fail(e); }
-          },
-          modal:{ ondismiss:function(){ fail(new Error('')); } } };
-        if(o.kind === 'subscription') opts.subscription_id = o.id; else { opts.order_id = o.id; opts.amount = o.amount; }
-        var rz = new window.Razorpay(opts);
-        rz.on('payment.failed', function(e){ fail(new Error((e && e.error && e.error.description) || 'The payment failed. Please try again.')); });
-        rz.open();
-      });
-    }catch(e){ if(e && e.message) coErr(e.message); }
-    CO.busy = false; coEl('coGo').textContent = CO.quote && CO.quote.period === 'once' ? 'Pay ' + rupees(CO.quote.total) : 'Subscribe'; coSyncBtn();
-  }
-  (function(){
-    var go = coEl('coGo'); if(!go) return;
-    coEl('coAgree').addEventListener('change', coSyncBtn);
-    coEl('coBack').addEventListener('click', function(){ coClose(); if(window.openUpgrade) window.openUpgrade(); });
-    go.addEventListener('click', coSubmit);
-    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && coEl('coOv').classList.contains('open') && !CO.busy) coClose(); });
-  })();
   function upCheckout(planId){
     var plan = UP_PLANS.filter(function(p){ return p.id === planId; })[0]; if(!plan) return;
-    var ov = document.getElementById('upOv'); if(ov) ov.classList.remove('open');
-    coOpen(plan);
+    var url = (window.AVIQO_CHECKOUT && window.AVIQO_CHECKOUT[planId]) || plan.link;
+    if(url){ window.open(url, '_blank', 'noopener'); return; }
+    var email = ''; try{ var u = JSON.parse(localStorage.getItem('aviqo_user') || 'null'); email = u && u.email ? u.email : ''; }catch(e){}
+    window.location.href = 'mailto:helloaviqoai@gmail.com?subject=' + encodeURIComponent('Upgrade to Aviqo ' + plan.name) + '&body=' + encodeURIComponent('Hi, I want to upgrade to Aviqo ' + plan.name + (email ? ' with my account ' + email : '') + '.');
   }
   window.openUpgrade = function(reason){
     var ov = document.getElementById('upOv'), grid = document.getElementById('upGrid'); if(!ov || !grid) return;
