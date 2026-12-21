@@ -2782,6 +2782,7 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
         const data = await res.json();
         if(data && data.user){
           saveLocalUser(data.user);
+          window.aviqoPlan = data.user.plan; // shows the right plan on the Upgrade popup
         }
       }
     } catch(e){ /* offline or backend not ready — keep cached view */ }
