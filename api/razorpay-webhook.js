@@ -6,7 +6,8 @@ import crypto from 'node:crypto';
 const PLANS = {
   999: { tier: 'basic', days: 31, rank: 1 },
   9999: { tier: 'pro', days: 366, rank: 2 },
-  99999: { tier: 'lifetime', days: 0, rank: 3 }
+  49900: { tier: 'lifetime', days: 0, rank: 3 },   // $499 (new price)
+  99999: { tier: 'lifetime', days: 0, rank: 3 }    // old $999.99 link, still honoured
 };
 
 const clean = (v) => String(v || '').trim().replace(/^["']+|["']+$/g, '').trim();
