@@ -2884,6 +2884,8 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
 
   profileLogout.addEventListener('click', ()=>{
     try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
+    window.aviqoPlan = 'free'; window.aviqoPaid = false;
+    fetch('/api/me', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ logout: true }) }).catch(function(){});
     try { window.ccUpdateGreeting && window.ccUpdateGreeting(); } catch(e){}
     hideProfile();
   });
@@ -2941,6 +2943,10 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
       verified: !!p.email_verified,
       provider: 'google'
     });
+    // Prove the sign-in to the server so a paid plan can be used.
+    fetch('/api/me', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: resp.credential }) })
+      .then(function(r){ if(r.ok) return refreshProfileFromServer(); })
+      .catch(function(){});
     completeChatSignup(p.name || '');
   }
 
