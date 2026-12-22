@@ -2460,7 +2460,7 @@ body{animation:avPageIn .8s var(--ease-out) both;}
           <div class="price-glare"></div>
           <div class="price-badge" style="background:none; border:1px solid var(--border-hi); color:var(--text);">LIMITED OFFER</div>
           <div class="price-name">Founder’s Lifetime Deal</div>
-          <div class="price-amount">$999.99<span>/ one-time</span></div>
+          <div class="price-amount">$499<span>/ one-time</span></div>
           <p class="price-desc">Pay once, keep forever. Only 100 spots available.</p>
           <ul class="price-list" hidden>
             <li>Everything in Pro Business</li>
@@ -2470,7 +2470,7 @@ body{animation:avPageIn .8s var(--ease-out) both;}
             <li>All future updates included</li>
           </ul>
           <div class="price-more"></div>
-          <a href="https://rzp.io/rzp/4U6gBaec" target="_blank" rel="noopener" class="price-btn ghost" data-plan-open>Claim Lifetime Access ($999.99)</a>
+          <a href="https://rzp.io/rzp/4U6gBaec" target="_blank" rel="noopener" class="price-btn ghost" data-plan-open>Claim Lifetime Access ($499)</a>
         </div>
       </div>
     </div>
@@ -4304,8 +4304,8 @@ body.dark-theme #avq-root{--bt:#8d98ff}
   var HI=/[\u0900-\u097F]|\b(kya|hai|hain|kaise|kitna|kitne|mujhe|aap|aapka|apka|batao|bataiye|kaun|kahan|kab|nahi|karo|hamara|tum)\b/i;
 
   /* Knowledge base: [pattern, English, Hinglish, action target, action label]. First match wins. */
-  var PRICE_EN="**Free** $0: 25 AI credits a day, 3 AI images a day, 1 website builder project.\\n**Basic** $9.99/mo: 500 credits a month, 50 HD images, 3 websites, custom domain.\\n**Pro Business** $99.99/yr (about $8.33/mo): 2,000 premium credits a month, 10 custom-domain websites, priority support.\\n**Founder Lifetime** $999.99 one-time: 3,000 premium credits a month, unlimited websites, all future updates (100 spots only).";
-  var PRICE_HI="**Free** $0: roz 25 AI credits, roz 3 AI images, 1 website builder project.\\n**Basic** $9.99/mahina: 500 credits per month, 50 HD images, 3 websites, custom domain.\\n**Pro Business** $99.99/saal (lagbhag $8.33/mahina): 2,000 premium credits per month, 10 custom-domain websites, priority support.\\n**Founder Lifetime** $999.99 ek baar: har mahine 3,000 premium credits, unlimited websites, saare future updates (sirf 100 spots).";
+  var PRICE_EN="**Free** $0: 25 AI credits a day, 3 AI images a day, 1 website builder project.\\n**Basic** $9.99/mo: 500 credits a month, 50 HD images, 3 websites, custom domain.\\n**Pro Business** $99.99/yr (about $8.33/mo): 2,000 premium credits a month, 10 custom-domain websites, priority support.\\n**Founder Lifetime** $499 one-time: 3,000 premium credits a month, unlimited websites, all future updates (100 spots only).";
+  var PRICE_HI="**Free** $0: roz 25 AI credits, roz 3 AI images, 1 website builder project.\\n**Basic** $9.99/mahina: 500 credits per month, 50 HD images, 3 websites, custom domain.\\n**Pro Business** $99.99/saal (lagbhag $8.33/mahina): 2,000 premium credits per month, 10 custom-domain websites, priority support.\\n**Founder Lifetime** $499 ek baar: har mahine 3,000 premium credits, unlimited websites, saare future updates (sirf 100 spots).";
   var K=[
     [/^\s*(hi+|hello|hey|hlo|namaste|good (morning|evening|afternoon))\b/i,"Hi! I'm the Aviqo assistant. Ask me about our AI, pricing or the company.","Namaste! Main Aviqo ka assistant hu. Aviqo AI, pricing ya company ke baare mein kuch bhi puchiye."],
     [/thank|thx|shukriya|dhanyavad/i,"You're welcome! Anything else you'd like to know?","Aapka swagat hai! Aur kuch puchna ho to batayiye."],
@@ -4319,7 +4319,7 @@ body.dark-theme #avq-root{--bt:#8d98ff}
   ];
   function find(q){for(var i=0;i<K.length;i++)if(K[i][0].test(q))return K[i];return null}
 
-  var FACTS="Aviqo AI is an all-in-one AI (image, video, website and app building, study help, personal assistant) built in Punjab, India by founder Chetan Gautam. Live now: AI chat and image generation; other tools are in development. Plans: Free $0 (25 credits/day), Basic $9.99/mo, Pro Business $99.99/yr, Founder Lifetime $999.99 one-time. Contact: hello@aviqoai.com, +91 81469 66781.";
+  var FACTS="Aviqo AI is an all-in-one AI (image, video, website and app building, study help, personal assistant) built in Punjab, India by founder Chetan Gautam. Live now: AI chat and image generation; other tools are in development. Plans: Free $0 (25 credits/day), Basic $9.99/mo, Pro Business $99.99/yr, Founder Lifetime $499 one-time. Contact: hello@aviqoai.com, +91 81469 66781.";
   var FB_EN="I'm not sure about that one. Please email hello@aviqoai.com or call +91 81469 66781 and the team will help you.",
       FB_HI="Is baare mein mujhe pakka nahi pata. Please hello@aviqoai.com par email kijiye ya +91 81469 66781 par call kijiye, team aapki madad karegi.";
   function ask(q,hi){
