@@ -3525,6 +3525,7 @@ const CONNECTORS = (() => {
     gdrive: { ...G, scope: GS + 'drive.readonly' },
     gmail: { ...G, scope: GS + 'gmail.readonly ' + GS + 'gmail.send' },
     gdocs: { ...G, scope: GS + 'documents.readonly ' + GS + 'drive.readonly' },
+    gcal: { ...G, scope: GS + 'calendar.readonly' },
     github: { auth: 'https://github.com/login/oauth/authorize', token: 'https://github.com/login/oauth/access_token', idEnv: 'CONNECT_GITHUB_ID', secEnv: 'CONNECT_GITHUB_SECRET', scope: 'repo read:user', extra: {} },
     notion: { auth: 'https://api.notion.com/v1/oauth/authorize', token: 'https://api.notion.com/v1/oauth/token', idEnv: 'NOTION_CLIENT_ID', secEnv: 'NOTION_CLIENT_SECRET', scope: '', extra: { owner: 'user' }, basic: true },
     // Atlassian OAuth 2.0 (3LO): JSON token calls; offline_access gives a refresh token (Atlassian rotates it on every refresh).
@@ -3603,6 +3604,14 @@ const CONNECTORS = (() => {
       } },
     { conn: 'gdocs', name: 'docs_read', d: 'Read a Google Doc by document id.', p: O({ document_id: S }, ['document_id']),
       run: async (e, a) => { const j = await api(e, 'gdocs', 'https://docs.googleapis.com/v1/documents/' + enq(a.document_id)); return { title: j.title, text: ((j.body && j.body.content) || []).map((x) => ((x.paragraph || {}).elements || []).map((y) => (y.textRun || {}).content || '').join('')).join('').slice(0, 12000) }; } },
+    { conn: 'gcal', name: 'calendar_events', d: "List the user's upcoming Google Calendar events (primary calendar). days = how many days ahead (1-31, default 7); query = optional text to match.", p: O({ days: { type: 'number' }, query: S }, []),
+      run: async (e, a) => {
+        const days = Math.min(31, Math.max(1, Math.floor(Number(a.days)) || 7)), now = Date.now();
+        let url = GAPI + 'calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=15&timeMin=' + enq(new Date(now).toISOString()) + '&timeMax=' + enq(new Date(now + days * 864e5).toISOString());
+        if (a.query) url += '&q=' + enq(str(a.query, 100));
+        const j = await api(e, 'gcal', url);
+        return (j.items || []).map((v) => ({ title: str(v.summary || '(no title)', 150), start: (v.start || {}).dateTime || (v.start || {}).date, end: (v.end || {}).dateTime || (v.end || {}).date, location: str(v.location, 150), meet: v.hangoutLink || '', link: v.htmlLink }));
+      } },
     { conn: 'github', name: 'github_repos', d: "List the user's most recently updated GitHub repositories.", p: O({}, []),
       run: async (e) => (await api(e, 'github', 'https://api.github.com/user/repos?sort=updated&per_page=15')).map((r) => ({ repo: r.full_name, description: r.description, private: r.private, url: r.html_url })) },
     { conn: 'github', name: 'github_read_file', d: 'Read a file or list a folder in a GitHub repo. repo is "owner/name".', p: O({ repo: S, path: S }, ['repo', 'path']),
