@@ -7697,6 +7697,16 @@ var ART=[
 })();
 </script>
 <script src="/install.js" defer></script>
+<script>
+window.aviqoHomeOn=function(){
+  var stage=document.getElementById('ccStage'), input=document.getElementById('chatInput');
+  if(!stage||!input||!stage.classList.contains('is-empty')) return false;
+  var r=input.getBoundingClientRect();
+  if(!r.width) return false;
+  var hit=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2);
+  return !!hit && input.closest('.chat-input-row').contains(hit);
+};
+</script>
 <!-- snow effect -->
 <canvas id="snowFx" aria-hidden="true" style="position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:40"></canvas>
 <script>
@@ -7719,7 +7729,7 @@ var ART=[
   }
   function draw(){
     x.clearRect(0,0,W,H);
-    if(!stage.classList.contains('is-empty')) return;
+    if(!window.aviqoHomeOn()) return;
     var dark=document.body.classList.contains('dark-theme');
     x.fillStyle=dark?'rgba(255,255,255,.75)':'rgba(130,170,215,.65)';
     var s=stage.getBoundingClientRect();
@@ -7761,7 +7771,7 @@ var ART=[
   }
   // cursor / ungli chatbox par jaye to wahan ki barf hat jaye
   addEventListener('pointermove',function(e){
-    if(!stage.classList.contains('is-empty')) return;
+    if(!window.aviqoHomeOn()) return;
     var b=box().getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top-24||e.clientY>b.bottom) return;
     for(var i=0;i<depth.length;i++){
@@ -7844,7 +7854,7 @@ var ART=[
   if(!stage||!input) return;
   var row=input.closest('.chat-input-row'), eyes=el.querySelectorAll('.eye'), t;
   function place(){
-    var b=row.getBoundingClientRect(), show=stage.classList.contains('is-empty')&&b.width>0;
+    var b=row.getBoundingClientRect(), show=window.aviqoHomeOn();
     el.style.display=show?'block':'none';
     if(show){ el.style.left=(b.left+b.width/2-60)+'px'; el.style.top=(b.top-69)+'px'; }
     // likhte waqt Santa chup-chaap neeche chhup jata hai
