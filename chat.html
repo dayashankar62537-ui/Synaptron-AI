@@ -7810,5 +7810,56 @@ var ART=[
   sync();
 })();
 </script>
+<!-- jhaankne wala Santa -->
+<style>
+.cc .cc-stage.is-empty .chat-input-row{margin-top:36px;}
+#santaFx{position:fixed; z-index:41; width:120px; height:80px; border:0; padding:0; background:none; cursor:pointer; display:none;}
+#santaFx svg{display:block; overflow:visible;}
+#santaFx .head{clip-path:inset(-40px -20px 14px -20px);}
+#santaFx .pop{transition:transform .35s cubic-bezier(.3,1.6,.5,1);}
+#santaFx.hide .pop{transform:translateY(34px);}
+#santaFx .say{position:absolute; left:100px; top:0; white-space:nowrap; font:600 13px 'Inter',sans-serif; background:#fff; color:#b3202a; border:1px solid #eadada; border-radius:12px 12px 12px 2px; padding:5px 10px; opacity:0; transition:opacity .2s;}
+#santaFx.ho .say{opacity:1;}
+</style>
+<button id="santaFx" type="button" aria-label="Santa">
+<span class="say">Ho ho ho! 🎁</span>
+<svg width="120" height="80" viewBox="0 0 120 80">
+ <g class="head"><g class="pop">
+  <circle cx="60" cy="46" r="23" fill="#f6c7a6"/>
+  <path d="M34 34Q42 2 70 6Q92 10 94 34L82 26Q78 22 80 34Z" fill="#c92a34"/>
+  <circle cx="94" cy="37" r="7" fill="#fff" stroke="#d5dfef"/>
+  <rect x="33" y="27" width="54" height="11" rx="5.5" fill="#fff" stroke="#d5dfef"/>
+  <circle class="eye" cx="51" cy="45" r="3" fill="#222"/><circle class="eye" cx="69" cy="45" r="3" fill="#222"/>
+  <path d="M36 50Q34 78 60 80Q86 78 84 50Q72 62 60 54Q48 62 36 50Z" fill="#fff" stroke="#d5dfef"/>
+  <path d="M60 55Q50 50 42 59Q52 65 60 58Q68 65 78 59Q70 50 60 55Z" fill="#fff" stroke="#d5dfef"/>
+  <circle cx="60" cy="52" r="5" fill="#e8918a"/>
+ </g></g>
+ <g fill="#c92a34"><rect x="14" y="60" width="19" height="17" rx="8"/><rect x="87" y="60" width="19" height="17" rx="8"/></g>
+ <g fill="#fff" stroke="#d5dfef"><rect x="13" y="55" width="21" height="8" rx="4"/><rect x="86" y="55" width="21" height="8" rx="4"/></g>
+</svg>
+</button>
+<script>
+(function(){
+  var el=document.getElementById('santaFx'), stage=document.getElementById('ccStage'), input=document.getElementById('chatInput');
+  if(!stage||!input) return;
+  var row=input.closest('.chat-input-row'), eyes=el.querySelectorAll('.eye'), t;
+  function place(){
+    var b=row.getBoundingClientRect(), show=stage.classList.contains('is-empty')&&b.width>0;
+    el.style.display=show?'block':'none';
+    if(show){ el.style.left=(b.left+b.width/2-60)+'px'; el.style.top=(b.top-69)+'px'; }
+    // likhte waqt Santa chup-chaap neeche chhup jata hai
+    el.classList.toggle('hide', input.value.length>0);
+    requestAnimationFrame(place);
+  }
+  addEventListener('pointermove',function(e){
+    var r=el.getBoundingClientRect(), dx=e.clientX-(r.left+60), dy=e.clientY-(r.top+45), d=Math.hypot(dx,dy)||1;
+    eyes.forEach(function(eye){ eye.style.transform='translate('+(dx/d*2.5)+'px,'+(dy/d*2)+'px)'; });
+  },{passive:true});
+  el.addEventListener('click',function(){
+    el.classList.add('ho'); clearTimeout(t); t=setTimeout(function(){ el.classList.remove('ho'); },1600);
+  });
+  place();
+})();
+</script>
 </body>
 </html>
