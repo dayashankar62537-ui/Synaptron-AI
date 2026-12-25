@@ -7654,5 +7654,56 @@ var ART=[
 })();
 </script>
 <script src="/install.js" defer></script>
+<!-- snow effect -->
+<canvas id="snowFx" aria-hidden="true" style="position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:40"></canvas>
+<script>
+(function(){
+  var c=document.getElementById('snowFx'), x=c.getContext('2d');
+  var stage=document.getElementById('ccStage'), input=document.getElementById('chatInput');
+  if(!stage||!input) return;
+  var W,H,flakes=[], still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function size(){
+    var d=window.devicePixelRatio||1; W=innerWidth; H=innerHeight;
+    c.width=W*d; c.height=H*d; x.setTransform(d,0,0,d,0,0);
+    flakes=[];
+    for(var i=0,n=Math.min(130,W/10);i<n;i++) flakes.push({x:Math.random()*W,y:Math.random()*H,r:.8+Math.random()*1.9,v:.25+Math.random()*.6,p:Math.random()*6.28});
+  }
+  // chatbox = textarea ke upar wala pehla rounded box
+  function box(){
+    var el=input.parentElement;
+    while(el&&el!==stage&&!parseFloat(getComputedStyle(el).borderTopLeftRadius)) el=el.parentElement;
+    return el&&el!==stage?el:input.parentElement;
+  }
+  function draw(){
+    x.clearRect(0,0,W,H);
+    if(!stage.classList.contains('is-empty')) return;
+    var dark=document.body.classList.contains('dark-theme');
+    x.fillStyle=dark?'rgba(255,255,255,.75)':'rgba(130,170,215,.65)';
+    flakes.forEach(function(f){
+      if(!still){ f.y+=f.v; f.p+=.012; f.x+=Math.sin(f.p)*.3; if(f.y>H+4){f.y=-4;f.x=Math.random()*W;} }
+      x.beginPath(); x.arc(f.x,f.y,f.r,0,6.283); x.fill();
+    });
+    // chatbox ke upar jami hui barf
+    var el=box(), b=el.getBoundingClientRect();
+    if(!b.width) return;
+    var rad=Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius)||16,28);
+    var L=b.left+rad*.3, R=b.right-rad*.3, T=b.top;
+    x.fillStyle=dark?'rgba(232,240,252,.92)':'#e6eefa';
+    x.beginPath(); x.moveTo(L,T+6);
+    x.quadraticCurveTo(L+4,T-5,L+rad,T-6);
+    for(var p=L+rad,i=0;p<R-rad;p+=34,i++){
+      var q=Math.min(p+34,R-rad);
+      x.quadraticCurveTo((p+q)/2,T-(i%3===0?12:i%3===1?7:10),q,T-6);
+    }
+    x.quadraticCurveTo(R-4,T-5,R,T+6);
+    x.quadraticCurveTo(R-rad*.5,T+1,R-rad,T+2);
+    x.lineTo(L+rad,T+2);
+    x.quadraticCurveTo(L+rad*.5,T+1,L,T+6);
+    x.fill();
+  }
+  function loop(){ draw(); requestAnimationFrame(loop); }
+  addEventListener('resize',size); size(); loop();
+})();
+</script>
 </body>
 </html>
