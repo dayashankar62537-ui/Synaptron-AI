@@ -2253,6 +2253,40 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
 </style>
 </head>
 <body class="cc">
+<!-- chat photos: save + bada karke dekhna -->
+<style>.cc .bubble img.attached-img{cursor:zoom-in;}</style>
+<script>
+window.aviqoImg=(function(){
+  var db;
+  function open(){
+    return db||(db=new Promise(function(res,rej){
+      var r=indexedDB.open('aviqo_chat_images',1);
+      r.onupgradeneeded=function(){ r.result.createObjectStore('img'); };
+      r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); };
+    }));
+  }
+  function run(mode,fn){
+    return open().then(function(d){ return new Promise(function(res,rej){
+      var t=d.transaction('img',mode), q=fn(t.objectStore('img'));
+      t.oncomplete=function(){ res(q.result); }; t.onerror=t.onabort=function(){ rej(t.error); };
+    }); }).catch(function(e){ console.warn('chat image store',e); return null; });
+  }
+  return {
+    put:function(k,v){ return run('readwrite',function(s){ return s.put(v,k); }); },
+    get:function(k){ return run('readonly',function(s){ return s.get(k); }); }
+  };
+})();
+document.addEventListener('click',function(e){
+  var im=e.target.closest&&e.target.closest('.bubble img.attached-img');
+  if(!im) return;
+  var lb=document.getElementById('imgLb'), big=document.getElementById('imgLbImg'), dl=document.getElementById('imgLbDl');
+  big.src=im.src; big.alt='attached photo'; dl.href=im.src;
+  dl.download='aviqo-photo.'+(/^data:image\/(\w+)/.exec(im.src)||[0,'png'])[1];
+  dl.textContent='Download';
+  lb.hidden=false;
+});
+</script>
+
 <div id="imgLb" class="img-lb" hidden role="dialog" aria-modal="true" aria-label="Image preview">
   <div class="img-lb-bar"><a id="imgLbDl" href="#" download="aviqo-image.png">Download PNG</a><button type="button" id="imgLbClose">Close</button></div>
   <img id="imgLbImg" alt="">
@@ -3437,13 +3471,22 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
     throw new Error('Unsupported file type.');
   }
 
-  function addUserMsg(text, imageDataUrl){
-    ccLog({ r:'u', t: text || (imageDataUrl ? '[photo]' : '') });
+  function addUserMsg(text, imageDataUrl, imgId){
+    if(imgId && text === '[photo]') text = '';
+    var entry = { r:'u', t: text || (imageDataUrl ? '[photo]' : '') };
+    // photo ko browser ke IndexedDB mein rakho, chat mein sirf uski id
+    if(imageDataUrl && !ccSilent){ entry.img = 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); window.aviqoImg.put(entry.img, imageDataUrl); }
+    ccLog(entry);
     const div = document.createElement('div');
     div.className = 'msg user';
     const imgHtml = imageDataUrl ? `<img class="attached-img" src="${imageDataUrl}" alt="attached photo">` : '';
     div.innerHTML = `<div class="av user-av"></div><div class="bubble">${imgHtml}</div>`;
     if(text) div.querySelector('.bubble').appendChild(document.createTextNode(text));
+    if(imgId && !imageDataUrl) window.aviqoImg.get(imgId).then(function(url){
+      if(!url) return;
+      var im = document.createElement('img'); im.className = 'attached-img'; im.alt = 'attached photo'; im.src = url;
+      div.querySelector('.bubble').prepend(im);
+    });
     if(text){
       const acts = document.createElement('div');
       acts.className = 'user-acts';
@@ -5049,7 +5092,7 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
     ccSilent = true;
     try{
       msgs.forEach(function(m){
-        if(m.r === 'u') addUserMsg(m.t, null);
+        if(m.r === 'u') addUserMsg(m.t, null, m.img);
         else if(m.site) addSiteCard(m.site, m.sum || '');
         else addAiMsg(m.t, null, null, m.src, m.steps, m.ev, m.vis);
       });
@@ -7731,6 +7774,40 @@ var ART=[
   },{passive:true});
   function loop(){ draw(); requestAnimationFrame(loop); }
   addEventListener('resize',size); size(); loop();
+})();
+</script>
+<!-- attachment chatbox ke andar -->
+<style>
+.cc .chat-input-row.has-att{grid-template-areas:"att att att att att" "ta ta ta ta ta" "plus . model voice send";}
+.cc .chat-input-row #attachPreview{grid-area:att; justify-self:start; position:relative; width:76px; height:76px; margin:0; padding:0; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); align-items:center; justify-content:center; max-width:none; box-shadow:none;}
+.cc #attachPreview #attachName{display:none;}
+.cc #attachPreview img{width:100%; height:100%; border-radius:11px; object-fit:cover;}
+.cc #attachPreview .attach-ext{font-size:0; padding:0; background:none; display:flex; flex-direction:column; align-items:center; gap:4px; flex:none;}
+.cc #attachPreview .attach-ext[hidden]{display:none;}
+.cc #attachPreview .attach-ext::before{content:""; width:28px; height:34px; background:currentColor; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M5 3h9l5 5v13H5zM14 3v5h5M9 13h6M9 17h6'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M5 3h9l5 5v13H5zM14 3v5h5M9 13h6M9 17h6'/%3E%3C/svg%3E") center/contain no-repeat;}
+.cc #attachPreview .attach-ext::after{content:attr(data-ext); font:600 10px 'JetBrains Mono',monospace;}
+.cc #attachPreview #attachRemove{position:absolute; top:-7px; right:-7px; width:22px; height:22px; padding:0; border-radius:50%; border:1px solid var(--border); background:var(--surface); font-size:11px; line-height:1;}
+.cc #attachPreview.is-video::after{content:"▶"; position:absolute; left:6px; bottom:6px; padding:2px 6px; border-radius:6px; background:rgba(0,0,0,.65); color:#fff; font-size:10px;}
+.cc #attachPreview.is-loading img,.cc #attachPreview.is-loading .attach-ext{visibility:hidden;}
+.cc #attachPreview.is-loading::before{content:""; position:absolute; left:26px; top:26px; width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--text); border-radius:50%; animation:attSpin .8s linear infinite;}
+@keyframes attSpin{to{transform:rotate(360deg)}}
+</style>
+<script>
+(function(){
+  var box=document.getElementById('attachPreview'), input=document.getElementById('chatInput');
+  if(!box||!input) return;
+  var row=input.closest('.chat-input-row'), name=document.getElementById('attachName'), ext=document.getElementById('attachExt');
+  row.insertBefore(box,row.firstChild);
+  function sync(){
+    var t=name.textContent;
+    row.classList.toggle('has-att',box.style.display!=='none');
+    box.classList.toggle('is-loading',/^(Reading|Preparing) /.test(t));
+    box.classList.toggle('is-video',/\(video, \d+ frames\)$/.test(t));
+    ext.setAttribute('data-ext',ext.textContent.split(' · ')[0]);
+    box.title=t;
+  }
+  new MutationObserver(sync).observe(box,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','hidden','src']});
+  sync();
 })();
 </script>
 </body>
