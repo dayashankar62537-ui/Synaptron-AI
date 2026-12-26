@@ -7996,5 +7996,89 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
   addEventListener('pagehide',function(){ if(job&&job.stream) close(job); });
 })();
 </script>
+<!-- Screen Help: share the screen, ask, get step-by-step guidance -->
+<style>
+.shelp{position:fixed; right:16px; bottom:16px; z-index:3000; width:min(330px,calc(100vw - 32px)); background:var(--surface,#fff); color:var(--text,#111); border:1px solid var(--border,#ddd); border-radius:18px; box-shadow:0 14px 44px rgba(0,0,0,.28); padding:12px; font:14px 'Inter',sans-serif;}
+.shelp header{display:flex; align-items:center; gap:8px; font-weight:600; margin-bottom:8px; cursor:default;}
+.shelp header i{width:9px; height:9px; border-radius:50%; background:#22c55e;}
+.shelp header span{flex:1;}
+.shelp header button{border:0; background:none; color:inherit; font-size:16px; cursor:pointer;}
+.shelp video{width:100%; aspect-ratio:16/9; object-fit:contain; background:#000; border-radius:10px;}
+.shelp p{margin:8px 0; font-size:12px; line-height:1.4; color:var(--muted,#777);}
+.shelp textarea{width:100%; box-sizing:border-box; resize:none; border:1px solid var(--border,#ddd); border-radius:10px; background:var(--surface-2,#f4f4f4); color:inherit; font:inherit; padding:8px;}
+.shelp .row{display:flex; gap:8px; margin-top:8px;}
+.shelp .row button{flex:1; height:38px; border-radius:10px; border:1px solid var(--border,#ddd); background:var(--surface-2,#f4f4f4); color:inherit; font:600 13px 'Inter',sans-serif; cursor:pointer;}
+.shelp .row .go{background:var(--text,#111); color:var(--surface,#fff); border:0;}
+.shelp button:disabled{opacity:.5; cursor:wait;}
+.shelp.min video,.shelp.min p{display:none;}
+</style>
+<script>
+(function(){
+  var menu=document.getElementById('ccPlusMenu'), after=document.getElementById('ccShotItem');
+  if(!menu||!after) return;
+  var item=document.createElement('button');
+  item.type='button'; item.className='cc-menu-item'; item.setAttribute('role','menuitem'); item.id='ccScreenHelp';
+  item.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><span>Screen Help</span>';
+  after.insertAdjacentElement('afterend',item);
+  var stream=null, box=null, busy=false;
+  function el(id){ return document.getElementById(id); }
+  function stop(){
+    if(stream) stream.getTracks().forEach(function(t){ t.stop(); });
+    if(box) box.remove();
+    stream=box=null; busy=false;
+  }
+  function panel(){
+    box=document.createElement('section'); box.className='shelp'; box.setAttribute('aria-label','Screen Help');
+    box.innerHTML='<header><i></i><span>Screen Help</span><button type="button" data-k="min" aria-label="Minimise">—</button><button type="button" data-k="x" aria-label="Stop sharing">✕</button></header>'+
+      '<video muted playsinline autoplay></video><p>Photo sirf aapke poochhne par bheji jati hai. Password, OTP, bank ya API key wali screen share mat karo.</p>'+
+      '<textarea rows="2" placeholder="Kya karna hai? Jaise: Vercel mein key kahan daalu?"></textarea>'+
+      '<div class="row"><button type="button" data-k="next">Ab aage kya?</button><button type="button" class="go" data-k="ask">Poochho</button></div>';
+    document.body.appendChild(box);
+    box.querySelector('video').srcObject=stream;
+    box.addEventListener('click',function(e){
+      var k=e.target.getAttribute&&e.target.getAttribute('data-k');
+      if(k==='x') stop();
+      else if(k==='min') box.classList.toggle('min');
+      else if(k==='ask') ask(box.querySelector('textarea').value.trim()||'Is screen par kya hai aur mujhe kya karna chahiye?');
+      else if(k==='next') ask('Maine pichhla step kar liya. Ab aage kya karun?');
+    });
+    box.querySelector('textarea').addEventListener('keydown',function(e){
+      if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); box.querySelector('[data-k="ask"]').click(); }
+    });
+  }
+  function lock(on){ busy=on; if(box) box.querySelectorAll('.row button').forEach(function(b){ b.disabled=on; }); }
+  function ask(q){
+    if(busy||!stream||!window.aviqoTakeFile) return;
+    var v=box.querySelector('video'); if(!v.videoWidth) return;
+    var k=Math.min(1,1600/v.videoWidth), c=document.createElement('canvas');
+    c.width=v.videoWidth*k; c.height=v.videoHeight*k; c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    lock(true);
+    c.toBlob(function(blob){
+      if(!blob){ lock(false); return; }
+      window.aviqoTakeFile(new File([blob],'screen.jpg',{type:'image/jpeg'}));
+      var tries=0;
+      (function wait(){
+        var prev=el('attachPreview'), name=el('attachName'), send=el('chatSend'), input=el('chatInput');
+        var ready=prev&&prev.style.display!=='none'&&/screen\.jpg/i.test(name.textContent+name.title)&&!/^(Reading|Preparing) /.test(name.textContent);
+        if(!ready){ if(++tries<60) setTimeout(wait,150); else lock(false); return; }
+        input.value=q+' (Screenshot dekh kar chhote, numbered steps mein batao ki kahan click karna hai. Jo screen par saaf na dikhe uska andaza mat lagao.)';
+        input.dispatchEvent(new Event('input'));
+        send.click();
+        if(box) box.querySelector('textarea').value='';
+        setTimeout(function(){ lock(false); },2500);
+      })();
+    },'image/jpeg',.85);
+  }
+  item.addEventListener('click',function(){
+    menu.classList.remove('open');
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){ alert('Screen Help sirf laptop/desktop browser par chalta hai.'); return; }
+    stop();
+    navigator.mediaDevices.getDisplayMedia({video:true,audio:false}).then(function(s){
+      stream=s; panel();
+      s.getVideoTracks()[0].addEventListener('ended',stop);
+    }).catch(function(){});
+  });
+})();
+</script>
 </body>
 </html>
