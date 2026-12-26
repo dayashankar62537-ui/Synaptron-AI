@@ -8109,8 +8109,8 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
   }
   // [pattern, what to show, action]
   var CMDS=[
-    [/^(voice control )?(band|stop|off|close)( karo| kar do)?$|^(बंद करो|रुको)$/, 'Voice control band', function(){ stop(); }],
-    [/^(new|nayi|naya|नई) ?(chat|चैट)( kholo| karo| खोलो)?$/, 'Nayi chat', function(){ press('ccNewChat'); }],
+    [/^(voice control )?(band|bandh|stop|off|close)( karo| kar do| voice control)?$|^(बंद करो|रुको)$/, 'Voice control band', function(){ stop(); }],
+    [/^(new|nayi|naya|नई) ?(chat|chats|chart|chad|चैट)$/, 'Nayi chat', function(){ press('ccNewChat'); }],
     [/^(go )?(home|होम)( kholo| jao| खोलो)?$/, 'Home', home],
     [/^(open )?(projects?|प्रोजेक्ट)( kholo| खोलो)?$/, 'Projects', function(){ press('ccProjectsLink'); }],
     [/^(open )?(images|इमेज)( kholo| खोलो)?$/, 'Images', function(){ press('ccImagesLink'); }],
@@ -8126,12 +8126,20 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
     [/^(send|bhejo|भेजो)( karo| do)?$/, 'Bhej diya', function(){ press('chatSend'); }],
     [/^(saaf karo|clear|mitao)$/, 'Saaf kiya', function(){ fill('',false); }]
   ];
+  // extra words that people say around a command
+  var FILLER=/^(please|plz|pls|can|could|would|you|open|the|a|an|go|to|show|me|my|switch|start|turn|on|take|hey|ok|okay|aviqo|avico|now|kholo|khol|karo|kar|do|de|dikhao|chalu|jao|chalo|mujhe|zara|jara|na|bhai|page|section|wala|खोलो|करो|दो|दिखाओ|जाओ|प्लीज़|ज़रा)$/;
+  function core(cmd){ return cmd.split(/\s+/).filter(function(w){ return !FILLER.test(w); }).join(' '); }
   function run(said){
-    var cmd=said.toLowerCase().replace(/[.,!?।]/g,'').trim(), m;
-    for(var i=0;i<CMDS.length;i++) if(CMDS[i][0].test(cmd)){ show('✓ '+CMDS[i][1]); CMDS[i][2](cmd); return; }
-    if((m=cmd.match(/^(?:image banao|photo banao|make an image of|generate image of|इमेज बनाओ)\s+(.+)/))||(m=cmd.match(/^(.+?)\s+(?:ki|ka) (?:image|photo) banao$/))){ show('✓ Image bana raha hoon'); home(); fill('Generate an image of '+m[1],true); return; }
-    if((m=said.match(/^\s*(?:likho|type|लिखो)\s+(.+)/i))){ show('✓ Likh diya, "bhejo" bolo'); fill(m[1],false); return; }
-    if((m=said.match(/^\s*(?:poochho|pucho|ask|पूछो)\s+(.+)/i))){ show('✓ Pooch raha hoon'); home(); fill(m[1],true); return; }
+    var text=said.replace(/[.,!?।]+$/,'').trim(), m;
+    var cmd=text.toLowerCase().replace(/[.,!?।]/g,'').trim();
+    var soft=text.replace(/^(?:(?:please|can you|could you|hey aviqo|ok aviqo)\s+)+/i,'');
+    // first the commands that carry text
+    if((m=soft.match(/^(?:image banao|photo banao|(?:make|generate|create|draw)(?: me)? (?:an? )?(?:image|photo|picture) of|इमेज बनाओ)\s+(.+)/i))||(m=soft.match(/^(.+?)\s+(?:ki|ka) (?:image|photo) (?:banao|bana do)$/i))){ show('✓ Image bana raha hoon'); home(); fill('Generate an image of '+m[1],true); return; }
+    if((m=soft.match(/^(?:likho|type|write|लिखो)\s+(.+)/i))){ show('✓ Likh diya, "bhejo" bolo'); fill(m[1],false); return; }
+    if((m=soft.match(/^(?:poochho|pucho|puchho|ask|पूछो)\s+(.+)/i))){ show('✓ Pooch raha hoon'); home(); fill(m[1],true); return; }
+    var c=core(cmd);
+    var full=[cmd,c];
+    for(var i=0;i<CMDS.length;i++) for(var k=0;k<2;k++) if(full[k]&&CMDS[i][0].test(full[k])){ show('✓ '+CMDS[i][1]); CMDS[i][2](cmd); return; }
     show('Samjha nahi: "'+said+'"');
   }
   function show(t){ if(label) label.textContent=t; }
