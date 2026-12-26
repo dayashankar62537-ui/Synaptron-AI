@@ -8080,5 +8080,85 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
   });
 })();
 </script>
+<!-- Voice Control: speak to move around Aviqo -->
+<style>
+.vctl{position:fixed; left:50%; top:10px; transform:translateX(-50%); z-index:3100; display:flex; align-items:center; gap:10px; width:max-content; max-width:calc(100vw - 24px); padding:8px 8px 8px 14px; border-radius:999px; background:#111; color:#fff; font:13px 'Inter',sans-serif; box-shadow:0 8px 30px rgba(0,0,0,.3);}
+.vctl i{width:9px; height:9px; flex:none; border-radius:50%; background:#22c55e;}
+.vctl span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.vctl button{flex:none; border:0; border-radius:999px; background:#333; color:#fff; padding:6px 10px; cursor:pointer;}
+</style>
+<script>
+(function(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var menu=document.getElementById('ccPlusMenu'), after=document.getElementById('ccScreenHelp')||document.getElementById('ccShotItem');
+  if(!menu||!after) return;
+  var item=document.createElement('button');
+  item.type='button'; item.className='cc-menu-item'; item.setAttribute('role','menuitem');
+  item.innerHTML='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Voice Control</span>';
+  after.insertAdjacentElement('afterend',item);
+  var rec=null, on=false, bar=null, label=null;
+  var $=function(id){ return document.getElementById(id); };
+  function press(id){ var e=$(id); if(e){ e.click(); return true; } return false; }
+  function home(){
+    var all=document.querySelectorAll('#ccSide a, #ccSide button');
+    for(var i=0;i<all.length;i++) if(all[i].textContent.trim()==='Home'){ all[i].click(); return; }
+  }
+  function fill(text,send){
+    var i=$('chatInput'); i.value=text; i.dispatchEvent(new Event('input')); i.focus();
+    if(send) press('chatSend');
+  }
+  // [pattern, what to show, action]
+  var CMDS=[
+    [/^(voice control )?(band|stop|off|close)( karo| kar do)?$|^(बंद करो|रुको)$/, 'Voice control band', function(){ stop(); }],
+    [/^(new|nayi|naya|नई) ?(chat|चैट)( kholo| karo| खोलो)?$/, 'Nayi chat', function(){ press('ccNewChat'); }],
+    [/^(go )?(home|होम)( kholo| jao| खोलो)?$/, 'Home', home],
+    [/^(open )?(projects?|प्रोजेक्ट)( kholo| खोलो)?$/, 'Projects', function(){ press('ccProjectsLink'); }],
+    [/^(open )?(images|इमेज)( kholo| खोलो)?$/, 'Images', function(){ press('ccImagesLink'); }],
+    [/^(open )?(library|लाइब्रेरी)( kholo| खोलो)?$/, 'Library', function(){ press('ccLibraryLink'); }],
+    [/^(open )?(plugins?|प्लगइन)( kholo| खोलो)?$/, 'Plugins', function(){ press('ccPluginsLink'); }],
+    [/^(theme|dark mode|light mode)( badlo| karo| on)?$|^(डार्क मोड|लाइट मोड)/, 'Theme', function(cmd){
+      var dark=document.body.classList.contains('dark-theme');
+      if((/dark|डार्क/.test(cmd)&&dark)||(/light|लाइट/.test(cmd)&&!dark)) return;
+      press('ccTheme'); }],
+    [/^(sidebar|side bar|menu)( kholo| band karo| dikhao| chhupao)?$/, 'Sidebar', function(){ press('ccSideBtn'); }],
+    [/^(screen help|screen share)( kholo| karo)?$/, 'Screen Help: button dabao', function(){ $('chatAttachBtn').click(); }],
+    [/^(live|live voice|baat karo)( chalu karo| kholo)?$/, 'Live voice', function(){ stop(); press('chatLive'); }],
+    [/^(send|bhejo|भेजो)( karo| do)?$/, 'Bhej diya', function(){ press('chatSend'); }],
+    [/^(saaf karo|clear|mitao)$/, 'Saaf kiya', function(){ fill('',false); }]
+  ];
+  function run(said){
+    var cmd=said.toLowerCase().replace(/[.,!?।]/g,'').trim(), m;
+    for(var i=0;i<CMDS.length;i++) if(CMDS[i][0].test(cmd)){ show('✓ '+CMDS[i][1]); CMDS[i][2](cmd); return; }
+    if((m=cmd.match(/^(?:image banao|photo banao|make an image of|generate image of|इमेज बनाओ)\s+(.+)/))||(m=cmd.match(/^(.+?)\s+(?:ki|ka) (?:image|photo) banao$/))){ show('✓ Image bana raha hoon'); home(); fill('Generate an image of '+m[1],true); return; }
+    if((m=said.match(/^\s*(?:likho|type|लिखो)\s+(.+)/i))){ show('✓ Likh diya, "bhejo" bolo'); fill(m[1],false); return; }
+    if((m=said.match(/^\s*(?:poochho|pucho|ask|पूछो)\s+(.+)/i))){ show('✓ Pooch raha hoon'); home(); fill(m[1],true); return; }
+    show('Samjha nahi: "'+said+'"');
+  }
+  function show(t){ if(label) label.textContent=t; }
+  function stop(){
+    on=false;
+    if(rec){ rec.onend=null; try{ rec.abort(); }catch(e){} rec=null; }
+    if(bar){ bar.remove(); bar=label=null; }
+  }
+  function listen(){
+    rec=new SR(); rec.lang='en-IN'; rec.continuous=true; rec.interimResults=false;
+    rec.onresult=function(e){ for(var i=e.resultIndex;i<e.results.length;i++) if(e.results[i].isFinal) run(e.results[i][0].transcript.trim()); };
+    rec.onerror=function(e){ if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){ stop(); alert('Mic ki permission do, phir dobara try karo.'); } };
+    rec.onend=function(){ if(on) setTimeout(function(){ if(on) listen(); },400); };
+    try{ rec.start(); }catch(e){}
+  }
+  function start(){
+    if(!SR){ alert('Voice Control Chrome ya Edge mein chalta hai.'); return; }
+    stop(); on=true;
+    bar=document.createElement('div'); bar.className='vctl'; bar.setAttribute('role','status');
+    bar.innerHTML='<i></i><span>Bolo: "nayi chat", "images kholo", "poochho …"</span><button type="button">Band</button>';
+    label=bar.querySelector('span'); bar.querySelector('button').onclick=stop;
+    document.body.appendChild(bar); listen();
+  }
+  item.addEventListener('click',function(){ menu.classList.remove('open'); start(); });
+  // two mics must not listen together
+  document.addEventListener('click',function(e){ if(on&&e.isTrusted&&e.target.closest&&e.target.closest('#chatMic,#chatLive')) stop(); },true);
+})();
+</script>
 </body>
 </html>
