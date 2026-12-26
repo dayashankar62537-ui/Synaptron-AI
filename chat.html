@@ -7904,5 +7904,97 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
 @media (max-height:520px){.live-overlay:has(.lv-empty) .live-orb{width:150px; height:150px;}}
 @media (prefers-reduced-motion:reduce){.live-overlay .live-orb-core{animation:none !important;}}
 </style>
+<!-- new voice typing: record, live waveform, then text -->
+<style>
+.cc .chat-input-row{position:relative;}
+.vrec{position:absolute; inset:0; z-index:20; display:flex; align-items:center; gap:12px; padding:0 14px; border-radius:inherit; background:var(--surface,#fff); color:var(--text,#111);}
+.vrec[hidden]{display:none;}
+.vrec canvas{flex:1; min-width:0; height:44px;}
+.vrec time{font:13px 'JetBrains Mono',monospace; min-width:38px;}
+.vrec button{width:40px; height:40px; flex:none; border-radius:50%; border:1px solid var(--border); background:var(--surface-2); color:inherit; font-size:18px; cursor:pointer;}
+.vrec .ok{background:var(--text,#111); color:var(--surface,#fff); border:0;}
+.vrec button:disabled{opacity:.4; cursor:wait;}
+</style>
+<script>
+(function(){
+  var mic=document.getElementById('chatMic'), input=document.getElementById('chatInput');
+  if(!mic||!input||!navigator.mediaDevices||!window.MediaRecorder) return; // purana tareeka chalta rahega
+  var row=input.closest('.chat-input-row'), PH=input.placeholder, job=null;
+  var ui=document.createElement('div'); ui.className='vrec'; ui.hidden=true;
+  ui.innerHTML='<button type="button" class="no" aria-label="Cancel recording">✕</button><canvas></canvas><time>0:00</time><button type="button" class="ok" aria-label="Done">✓</button>';
+  row.appendChild(ui);
+  var cv=ui.querySelector('canvas'), clock=ui.querySelector('time'), ok=ui.querySelector('.ok');
+  function note(msg){ input.placeholder=msg; setTimeout(function(){ input.placeholder=PH; },5000); }
+  function close(j){
+    cancelAnimationFrame(j.raf); clearTimeout(j.limit);
+    j.stream.getTracks().forEach(function(t){ t.stop(); });
+    j.ctx.close();
+    if(job===j){ job=null; ui.hidden=true; ok.disabled=false; }
+  }
+  function wav16k(blob,ctx){
+    return blob.arrayBuffer().then(function(a){ return ctx.decodeAudioData(a); }).then(function(src){
+      var off=new OfflineAudioContext(1,Math.ceil(src.duration*16000),16000), n=off.createBufferSource();
+      n.buffer=src; n.connect(off.destination); n.start(); return off.startRendering();
+    }).then(function(buf){
+      var d=buf.getChannelData(0), v=new DataView(new ArrayBuffer(44+d.length*2));
+      function str(o,s){ for(var i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); }
+      str(0,'RIFF'); v.setUint32(4,36+d.length*2,true); str(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+      v.setUint32(24,16000,true); v.setUint32(28,32000,true); v.setUint16(32,2,true); v.setUint16(34,16,true); str(36,'data'); v.setUint32(40,d.length*2,true);
+      for(var i=0;i<d.length;i++) v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+      var u=new Uint8Array(v.buffer), s=''; for(var k=0;k<u.length;k+=8192) s+=String.fromCharCode.apply(null,u.subarray(k,k+8192));
+      return btoa(s);
+    });
+  }
+  function finish(j){
+    if(j.rec.state==='inactive') return;
+    ok.disabled=true; clock.textContent='…'; cancelAnimationFrame(j.raf);
+    j.rec.onstop=function(){
+      if(job!==j) return;
+      wav16k(new Blob(j.chunks,{type:j.rec.mimeType}),j.ctx).then(function(audio){
+        // lang auto: Hindi, English, Punjabi khud pehchane
+        return fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'stt',audio:audio,lang:'auto'})});
+      }).then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error); return d; }); }).then(function(d){
+        if(job!==j) return;
+        if(d.text){ input.value=(input.value.trim()?input.value.trim()+' ':'')+d.text; input.dispatchEvent(new Event('input')); input.focus(); }
+        else note('Awaaz sunai nahi di, dobara bolo.');
+        close(j);
+      }).catch(function(e){ if(job!==j) return; note((e&&e.message)||'Recording text mein nahi badli. Dobara try karo.'); close(j); });
+    };
+    j.rec.stop();
+  }
+  function start(){
+    var Ctx=window.AudioContext||window.webkitAudioContext, ctx=new Ctx();
+    var j=job={ctx:ctx,chunks:[]};
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(stream){
+      j.stream=stream; j.rec=new MediaRecorder(stream);
+      j.rec.ondataavailable=function(e){ if(e.data.size) j.chunks.push(e.data); };
+      j.rec.start(); ui.hidden=false; ctx.resume();
+      var an=ctx.createAnalyser(); an.fftSize=512; ctx.createMediaStreamSource(stream).connect(an);
+      var data=new Uint8Array(an.fftSize), bars=[], t0=Date.now(), last=0, g=cv.getContext('2d');
+      (function draw(now){
+        j.raf=requestAnimationFrame(draw);
+        var s=Math.floor((Date.now()-t0)/1000); clock.textContent='0:'+(s<10?'0':'')+s;
+        if(now-last<60) return; last=now||0;
+        an.getByteTimeDomainData(data);
+        var sum=0; for(var i=0;i<data.length;i++){ var x=(data[i]-128)/128; sum+=x*x; }
+        cv.width=cv.clientWidth; cv.height=44;
+        bars.push(Math.max(3,Math.min(42,Math.sqrt(sum/data.length)*220)));
+        while(bars.length>cv.width/5) bars.shift();
+        g.fillStyle=getComputedStyle(ui).color;
+        bars.forEach(function(h,k){ g.fillRect(cv.width-(bars.length-k)*5,22-h/2,3,h); });
+      })(0);
+      j.limit=setTimeout(function(){ finish(j); },45000);
+    }).catch(function(){ ctx.close(); job=null; note('Mic ki permission do: address bar ke lock icon par click karo.'); });
+  }
+  document.addEventListener('click',function(e){
+    if(!e.target.closest||!e.target.closest('#chatMic')) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if(!job) start();
+  },true);
+  ui.querySelector('.no').addEventListener('click',function(){ var j=job; if(j){ j.rec.onstop=null; if(j.rec.state!=='inactive') j.rec.stop(); close(j); } });
+  ok.addEventListener('click',function(){ if(job) finish(job); });
+  addEventListener('pagehide',function(){ if(job&&job.stream) close(job); });
+})();
+</script>
 </body>
 </html>
