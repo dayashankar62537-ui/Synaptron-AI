@@ -8101,5 +8101,16 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
   addEventListener('resize',size); size(); requestAnimationFrame(frame);
 })();
 </script>
+<script>
+// update the credit bar after an image or video is made
+(function(){
+  var f=window.fetch;
+  window.fetch=function(u,o){
+    var p=f.apply(this,arguments);
+    if(String(u).indexOf('/api/generate-')>-1 && o && o.method==='POST') p.then(function(){ setTimeout(function(){ if(window.aviqoRefreshCredits) window.aviqoRefreshCredits(); },1500); }).catch(function(){});
+    return p;
+  };
+})();
+</script>
 </body>
 </html>
