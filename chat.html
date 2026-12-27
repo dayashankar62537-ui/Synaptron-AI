@@ -2979,8 +2979,13 @@ document.addEventListener('click',function(e){
     });
     // Prove the sign-in to the server so a paid plan can be used.
     fetch('/api/me', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ credential: resp.credential }) })
-      .then(function(r){ if(r.ok) return refreshProfileFromServer(); })
-      .catch(function(){});
+      .then(function(r){
+        if(r.ok) return refreshProfileFromServer();
+        return r.json().catch(function(){ return {}; }).then(function(d){
+          alert('Google login server par poora nahi hua (' + r.status + '): ' + (d.error || 'Server error') + (d.detail ? ' - ' + d.detail : ''));
+        });
+      })
+      .catch(function(){ alert('Google login: server tak request nahi pahunchi.'); });
     completeChatSignup(p.name || '');
   }
 
