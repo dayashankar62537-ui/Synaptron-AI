@@ -4,7 +4,6 @@
 // GET  /api/me              -> the signed-in user and plan
 // POST /api/me {credential}  -> Google sign-in (sets the login cookie); {logout:true} clears it
 
-import { Client } from 'pg';
 import crypto from 'node:crypto';
 
 const GOOGLE_CLIENT_ID = '172581719057-v6rh73j8ejakc2u0s5s2f3d84jh058uf.apps.googleusercontent.com';
@@ -58,7 +57,7 @@ async function paidTier(email) {
   }
 }
 
-export default async function handler(req, res) {
+async function route(req, res) {
   if (req.method === 'POST') return signIn(req, res);
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -73,12 +72,11 @@ export default async function handler(req, res) {
   const connectionString = process.env.POSTGRES_URL || process.env.DATABASE_URL;
   if (!connectionString) return res.status(200).json({ user });
 
-  const client = new Client({
-    connectionString,
-    ssl: { rejectUnauthorized: false }
-  });
-
+  // The database only adds the display name. If it fails, the user and plan are still returned.
+  let client;
   try {
+    const { default: pg } = await import('pg');
+    client = new pg.Client({ connectionString, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 4000 });
     await client.connect();
     const result = await client.query(
       `SELECT name, email, plan, verified FROM signups WHERE email = $1`,
@@ -89,7 +87,17 @@ export default async function handler(req, res) {
     const row = result.rows[0];
     return res.status(200).json({ user: { ...user, name: (row && row.name) || user.name } });
   } catch (err) {
-    try { await client.end(); } catch (e) {}
+    console.error('me: database', err && err.message);
+    try { if (client) await client.end(); } catch (e) {}
     return res.status(200).json({ user });
+  }
+}
+
+export default async function handler(req, res) {
+  try {
+    return await route(req, res);
+  } catch (err) {
+    console.error('me:', err);
+    return res.status(500).json({ error: 'Server error', detail: String((err && err.message) || err).slice(0, 200) });
   }
 }
