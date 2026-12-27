@@ -2624,6 +2624,12 @@ async function spendPlanCredits(key, plan, cost) {
   return usedKey;
 }
 
+// Credits left in the current plan month (read only).
+async function planCreditsLeft(key, plan) {
+  const month = Math.floor((Date.now() - (plan.start || 0)) / MONTH_MS);
+  const used = Number(await redisCmd(['GET', 'planused:' + key.replace(/^credits:/, '') + ':' + (plan.start || 0) + ':' + month])) || 0;
+  return Math.max(0, (PLAN_CREDITS[plan.tier] || 0) - used);
+}
 function creditResetKey(key) { return 'creditsreset:' + key.replace(/^credits:/, ''); }
 
 // Rolling usage window, like Claude: the timer starts with the first message you send. When it ends, the balance
@@ -2994,7 +3000,11 @@ async function handleChat(req, res) {
 
   if (balanceOnly) {
     try {
-      const paidUser = await isPaidUser(creditId, req);
+      const plan = await getPlan(creditId, req);
+      const paidUser = !!plan;
+      if (plan && PLAN_CREDITS[plan.tier]) {
+        return res.status(200).json({ credits: await planCreditsLeft(creditId, plan), resetIn: 0, paid: true, plan: plan.tier });
+      }
       const st = await getCreditState(creditId);
       return res.status(200).json({ credits: st.credits, resetIn: paidUser ? 0 : st.resetIn, paid: paidUser });
     } catch (e) {
@@ -3270,6 +3280,7 @@ async function handleChat(req, res) {
         planKey = await spendPlanCredits(creditId, plan, cost);
         planLimitHit = planKey === null;
       }
+      if (!planLimitHit && PLAN_CREDITS[plan.tier]) creditsLeft = await planCreditsLeft(creditId, plan);
     } else {
       creditsLeft = await spendCredits(creditId, cost);
       charged = creditsLeft !== null;
