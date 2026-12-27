@@ -2817,6 +2817,7 @@ document.addEventListener('click',function(e){
         if(data && data.user){
           saveLocalUser(data.user);
           window.aviqoPlan = data.user.plan; // shows the right plan on the Upgrade popup
+          if(window.aviqoRefreshCredits) window.aviqoRefreshCredits(); // plan credits for the top bar
         }
       }
     } catch(e){ /* offline or backend not ready — keep cached view */ }
@@ -4173,8 +4174,9 @@ document.addEventListener('click',function(e){
     return mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm';
   }
   function creditLabel(n){
-    if(n <= 0) return 'Free plan · 0 credits left';                     // the reset time is kept on the server and never shown
-    return 'Free plan · ' + n + (n === 1 ? ' credit' : ' credits') + ' left';
+    var name = { basic:'Basic', pro:'Pro Business', lifetime:'Lifetime' }[window.aviqoPlan] || 'Free';
+    if(n <= 0) return name + ' plan · 0 credits left';                     // the reset time is kept on the server and never shown
+    return name + ' plan · ' + n + (n === 1 ? ' credit' : ' credits') + ' left';
   }
   function showCredits(n, resetIn){
     creditsLeft = n;
@@ -4222,6 +4224,7 @@ document.addEventListener('click',function(e){
     updateAcctMenu();
   }, 5000);
 
+  window.aviqoRefreshCredits = function(){ return refreshCredits(); };
   async function refreshCredits(){
     try{
       const res = await fetch('/api/chat', {
@@ -4229,7 +4232,7 @@ document.addEventListener('click',function(e){
         body: JSON.stringify({ balanceOnly: true, user: { email: currentUserEmail() } })
       });
       const data = await res.json().catch(()=>null);
-      if(res.ok && data){ window.aviqoPaid = data.paid === true; }
+      if(res.ok && data){ window.aviqoPaid = data.paid === true; if(data.plan) window.aviqoPlan = data.plan; }
       if(res.ok && data && typeof data.credits === 'number') showCredits(data.credits, data.resetIn);
     }catch(e){ /* keep the default label if the check fails */ }
   }
