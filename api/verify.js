@@ -4,6 +4,10 @@
 
 import { Client } from 'pg';
 
+function esc(t) {
+  return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function htmlPage(title, message, ok) {
   return `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><title>${title}</title>
@@ -57,7 +61,7 @@ export default async function handler(req, res) {
     if (result.rows.length === 0) {
       return res.status(400).send(htmlPage('Link already used', 'This verification link is invalid or has already been used.', false));
     }
-    return res.status(200).send(htmlPage('Email verified!', `${result.rows[0].email} has been verified. You're all set.`, true));
+    return res.status(200).send(htmlPage('Email verified!', `${esc(result.rows[0].email)} has been verified. You're all set.`, true));
   } catch (err) {
     try { await client.end(); } catch (e) {}
     res.setHeader('Content-Type', 'text/html');
