@@ -2131,7 +2131,7 @@ async function fetchWithTimeout(url, options, ms) {
 // ---------------------------------------------------------------------
 const rateBuckets = new Map();
 
-function rateLimited(ip, bucket, limit, windowMs) {
+function memoryLimited(ip, bucket, limit, windowMs) {
   const now = Date.now();
   const key = bucket + ':' + ip;
   const entry = rateBuckets.get(key);
@@ -2149,6 +2149,18 @@ function rateLimited(ip, bucket, limit, windowMs) {
   return false;
 }
 
+// Shared limit in Upstash Redis, so it holds across all Vercel instances. Falls back to memory if Redis is down.
+async function rateLimited(ip, bucket, limit, windowMs) {
+  try {
+    const key = 'rl:' + bucket + ':' + ip;
+    await redisCmd(['SET', key, '0', 'PX', String(windowMs), 'NX']);
+    const count = Number(await redisCmd(['INCR', key]));
+    if (count === 1) await redisCmd(['PEXPIRE', key, String(windowMs)]);
+    return count > limit;
+  } catch (e) {
+    return memoryLimited(ip, bucket, limit, windowMs);
+  }
+}
 export function __resetRateLimits() { rateBuckets.clear(); }
 
 function clientIp(req) {
@@ -2546,8 +2558,8 @@ function creditCost(mode, chars) {
 }
 export { CHAT_COST, IMAGE_COST };
 
-function creditKey(user, ip) {
-  const email = user && typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+function creditKey(req, ip) {
+  const email = String(loginEmail(req) || '').trim().toLowerCase();
   if (email.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'credits:' + email;
   return 'credits:ip:' + ip;
 }
@@ -2911,7 +2923,7 @@ async function handleChat(req, res) {
   }
 
   const ip = clientIp(req);
-  if (rateLimited(ip, 'chat', 20, 60 * 1000)) {
+  if (await rateLimited(ip, 'chat', 20, 60 * 1000)) {
     return res.status(429).json({ error: 'You are sending messages too quickly. Please wait a few seconds and try again.' });
   }
 
@@ -2947,7 +2959,7 @@ async function handleChat(req, res) {
     searchDomain = sanitizeDomain(body && body.domain);
     dateFrom = sanitizeDate(body && body.dateFrom);
     dateTo = sanitizeDate(body && body.dateTo);
-    creditId = creditKey(body && body.user, ip);
+    creditId = creditKey(req, ip);
     history = sanitizeHistory(body && body.history);
     studyId = sanitizeStudyId(body && body.studyId);
     clientMsgId = sanitizeMsgId(body && body.clientMsgId);
@@ -3005,7 +3017,7 @@ async function handleChat(req, res) {
   if (!siteTask && !formatId && !convertMode && modeId !== 'deep' && modeId !== 'study') formatId = detectFormat(message);
   const mode = siteTask ? Object.assign({}, MODES.builder, { maxTokens: 14000, temperature: 0.5 }) : MODES[modeId];
 
-  if (mode.search === 'deep' && rateLimited(ip, 'deep', 5, 10 * 60 * 1000)) {
+  if (mode.search === 'deep' && await rateLimited(ip, 'deep', 5, 10 * 60 * 1000)) {
     return res.status(429).json({ error: 'Deep Research is limited to 5 reports every 10 minutes. Please wait a bit, or use Web Search for quicker answers.' });
   }
 
@@ -3455,7 +3467,7 @@ async function handleShare(req, res) {
   if (req.method === 'GET') {
     const id = String((req.query && req.query.share) || '');
     if (!/^[A-Za-z0-9-]{8,40}$/.test(id)) return res.status(400).json({ error: 'Invalid link.' });
-    if (rateLimited(ip, 'shareget', 60, 60 * 1000)) return res.status(429).json({ error: 'Too many requests. Please try again in a moment.' });
+    if (await rateLimited(ip, 'shareget', 60, 60 * 1000)) return res.status(429).json({ error: 'Too many requests. Please try again in a moment.' });
     try {
       const raw = await redisCmd(['GET', 'share:' + id]);
       if (!raw) return res.status(404).json({ error: 'This shared chat was not found. It may have been removed.' });
@@ -3467,7 +3479,7 @@ async function handleShare(req, res) {
       return res.status(503).json({ error: 'Could not load this shared chat right now.' });
     }
   }
-  if (rateLimited(ip, 'sharemake', 12, 10 * 60 * 1000)) return res.status(429).json({ error: 'You are sharing too quickly. Please wait a few minutes.' });
+  if (await rateLimited(ip, 'sharemake', 12, 10 * 60 * 1000)) return res.status(429).json({ error: 'You are sharing too quickly. Please wait a few minutes.' });
   const clean = sanitizeShare(req.body);
   if (!clean.msgs.length) return res.status(400).json({ error: 'There is nothing to share yet.' });
   try {
@@ -3848,7 +3860,7 @@ async function handleStt(req, res) {
   const key = cleanEnv(process.env.GROQ_API_KEY);
   if (!key) return res.status(503).json({ error: 'Voice input is not set up on this server.' });
   const ip = clientIp(req);
-  if (rateLimited(ip, 'stt', 90, 5 * 60 * 1000)) return res.status(429).json({ error: 'Too many voice requests. Please wait a moment.' });
+  if (await rateLimited(ip, 'stt', 90, 5 * 60 * 1000)) return res.status(429).json({ error: 'Too many voice requests. Please wait a moment.' });
   const b = req.body || {};
   const buf = typeof b.audio === 'string' ? Buffer.from(b.audio, 'base64') : null;
   if (!buf || buf.length < 1000 || buf.length > 1_600_000 || buf.toString('ascii', 0, 4) !== 'RIFF') return res.status(400).json({ error: 'Invalid audio.' });
@@ -3875,11 +3887,62 @@ async function handleStt(req, res) {
   }
 }
 
+// Free natural voice: Gemini TTS with a Google AI Studio key (GEMINI_API_KEY). No billing needed on the free tier.
+function pcmToWav(pcm, rate) {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+
+async function handleGeminiTts(req, res, key) {
+  if (await rateLimited(clientIp(req), 'tts', 80, 5 * 60 * 1000)) return res.status(429).json({ error: 'Too many voice requests. Please wait a moment.' });
+  const b = req.body || {};
+  const text = typeof b.text === 'string' ? b.text.trim() : '';
+  if (!text || text.length > 600) return res.status(400).json({ error: 'Invalid voice request.' });
+  const voice = TTS_VOICES.has(String(b.voice)) ? String(b.voice) : 'Aoede';
+  const model = cleanEnv(process.env.GEMINI_TTS_MODEL) || 'gemini-3.8-flash-lite-tts';
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
+      })
+    });
+    if (!r.ok) {
+      console.error('Gemini TTS', r.status, (await r.text()).slice(0, 300));
+      return res.status(r.status === 429 ? 429 : 502).json({ error: 'The voice service failed.' });
+    }
+    const data = await r.json();
+    const audio = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
+    if (!audio) return res.status(502).json({ error: 'The voice service returned no audio.' });
+    let out = Buffer.from(audio.data, 'base64');
+    let type = String(audio.mimeType || '');
+    if (out.subarray(0, 4).toString() === 'RIFF') type = 'audio/wav';
+    else if (!/mpeg|mp3|ogg/i.test(type)) {
+      out = pcmToWav(out, Number((/rate=(\d+)/.exec(type) || [])[1]) || 24000);
+      type = 'audio/wav';
+    }
+    res.setHeader('Content-Type', type);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(out);
+  } catch (e) {
+    console.error('Gemini TTS', e);
+    return res.status(502).json({ error: 'The voice service is unreachable right now.' });
+  }
+}
+
 async function handleTts(req, res) {
+  const geminiKey = cleanEnv(process.env.GEMINI_API_KEY);
+  if (geminiKey) return handleGeminiTts(req, res, geminiKey);
   const key = cleanEnv(process.env.GOOGLE_TTS_API_KEY);
   if (!key) return res.status(503).json({ error: 'The natural voice is not set up on this server.' });
   const ip = clientIp(req);
-  if (rateLimited(ip, 'tts', 80, 5 * 60 * 1000)) return res.status(429).json({ error: 'Too many voice requests. Please wait a moment.' });
+  if (await rateLimited(ip, 'tts', 80, 5 * 60 * 1000)) return res.status(429).json({ error: 'Too many voice requests. Please wait a moment.' });
   const b = req.body || {};
   const text = typeof b.text === 'string' ? b.text.trim() : '';
   const locale = TTS_LOCALES[String(b.lang || 'en')];
@@ -3926,7 +3989,7 @@ async function handleTts(req, res) {
 // ---------------------------------------------------------------------
 async function handleFeedback(req, res) {
   const ip = clientIp(req);
-  if (rateLimited(ip, 'feedback', 30, 10 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
+  if (await rateLimited(ip, 'feedback', 30, 10 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
   const b = req.body || {};
   const rating = b.rating === 'up' || b.rating === 'down' ? b.rating : null;
   if (!rating) return res.status(400).json({ error: 'Invalid rating.' });
