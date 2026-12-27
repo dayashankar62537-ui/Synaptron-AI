@@ -2630,6 +2630,25 @@ async function planCreditsLeft(key, plan) {
   const used = Number(await redisCmd(['GET', 'planused:' + key.replace(/^credits:/, '') + ':' + (plan.start || 0) + ':' + month])) || 0;
   return Math.max(0, (PLAN_CREDITS[plan.tier] || 0) - used);
 }
+// Fair-use limit: after this many credits in a day, the plan pauses for 5 hours.
+const DAY_CAP = { basic: 100, pro: 500 };
+const CAP_PAUSE_MS = 5 * 3600000;
+
+// Counts this request. Returns 0 if allowed, or the milliseconds left in the pause.
+async function dailyCapWait(key, tier, cost) {
+  const limit = DAY_CAP[tier];
+  if (!limit) return 0;
+  const id = key.replace(/^credits:/, '');
+  const lockKey = 'daylock:' + id, usedKey = 'dayused:' + id;
+  const left = Number(await redisCmd(['PTTL', lockKey]));
+  if (left > 0) return left;
+  const used = Number(await redisCmd(['INCRBYFLOAT', usedKey, String(cost)]));
+  if (used <= cost) await redisCmd(['PEXPIRE', usedKey, String(24 * 3600000)]);
+  if (used < limit) return 0;
+  await redisCmd(['SET', lockKey, '1', 'PX', String(CAP_PAUSE_MS)]);
+  await redisCmd(['DEL', usedKey]);
+  return used > limit ? CAP_PAUSE_MS : 0;   // the request that lands exactly on the limit still goes through
+}
 function creditResetKey(key) { return 'creditsreset:' + key.replace(/^credits:/, ''); }
 
 // Rolling usage window, like Claude: the timer starts with the first message you send. When it ends, the balance
@@ -3267,6 +3286,7 @@ async function handleChat(req, res) {
   let charged = false;
   let creditsResetIn = 0;
   let creditsBal = 0;
+  let capWait = 0;
   let planKey = null;          // set when this request used paid-plan credits (for refunds)
   let planLimitHit = false;
   try {
@@ -3276,7 +3296,8 @@ async function handleChat(req, res) {
       // Basic: every request uses credits. Pro and Lifetime: standard chats are unlimited,
       // only premium ones (Deep Research and strong-model modes) use credits.
       const premium = mode.search === 'deep' || mode.model === 'strong';
-      if (plan.tier === 'basic' || ((plan.tier === 'pro' || plan.tier === 'lifetime') && premium)) {
+      capWait = await dailyCapWait(creditId, plan.tier, cost);
+      if (!capWait && (plan.tier === 'basic' || ((plan.tier === 'pro' || plan.tier === 'lifetime') && premium))) {
         planKey = await spendPlanCredits(creditId, plan, cost);
         planLimitHit = planKey === null;
       }
@@ -3293,6 +3314,11 @@ async function handleChat(req, res) {
   } catch (e) {
     console.error('Credits store unavailable, allowing reply', e && e.message);
     creditsLeft = undefined;
+  }
+  if (capWait) {
+    const mins = Math.ceil(capWait / 60000);
+    const time = mins >= 60 ? Math.floor(mins / 60) + ' ghante ' + (mins % 60) + ' minute' : mins + ' minute';
+    return res.status(429).json({ error: 'Aaj ki limit poori ho gayi. ' + time + ' baad dobara try karein. (Daily limit reached.)', resetIn: capWait });
   }
   if (planLimitHit) {
     return res.status(402).json({ error: 'You have used this month\'s plan credits. They renew with your next plan month.', credits: 0, resetIn: 0, upgrade: true });
