@@ -8122,8 +8122,6 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
 body.dark-theme .agm{background:var(--bg,#212121);}
 .agm[hidden],.agm [hidden]{display:none !important;}
 .agm main{max-width:780px; margin:0 auto; padding:18px 16px calc(80px + env(safe-area-inset-bottom,0px));}
-.agm header{display:flex; align-items:center; justify-content:space-between; gap:10px;}
-.agm h2{margin:0; font:700 24px 'Space Grotesk','Inter',sans-serif;}
 .agm small{color:var(--muted,#777);}
 .agm .card{border:1px solid var(--border,#ddd); border-radius:18px; background:var(--surface,#fff); padding:16px; margin:14px 0; box-shadow:0 14px 34px -28px rgba(0,0,0,.55);}
 .agm input[type=text],.agm input[type=email],.agm textarea{width:100%; box-sizing:border-box; border:1px solid var(--border,#ddd); border-radius:12px; padding:10px 12px; background:transparent; color:inherit; font:inherit; margin:6px 0; resize:vertical;}
@@ -8137,18 +8135,37 @@ body.dark-theme .agm{background:var(--bg,#212121);}
 .agm details div{white-space:pre-wrap; overflow-wrap:anywhere; margin-top:8px;}
 .agm details a{display:block; font-size:13px; color:inherit; text-decoration:underline; overflow-wrap:anywhere;}
 .agm summary{cursor:pointer; font-weight:600;}
+.agm .agtop{position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; align-items:center; gap:10px; padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px; background:var(--surface,#fff); border-bottom:1px solid var(--border,#ddd);}
+.agm .agtop b{display:block; font:700 18px 'Space Grotesk','Inter',sans-serif;}
+.agm h2{text-align:center; margin:14px 0; font:700 26px 'Space Grotesk','Inter',sans-serif;}
+.agm .how{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;}
+.agm .how li{border:1px solid var(--border,#ddd); border-radius:16px; padding:12px 6px;}
+.agm .how i{display:inline-grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--text,#111); color:var(--surface,#fff); font:700 13px 'Inter',sans-serif;}
+.agm .how b{display:block; margin-top:6px; font-size:14px;} .agm .how span{display:block; font-size:12px; line-height:1.35; color:var(--muted,#777);}
+.agm .eg{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0 14px;} .agm .eg small{width:100%;}
+.agm .eg button{font-weight:500; font-size:13px; padding:7px 13px; text-align:left;}
+.agm .pick{display:flex; flex-wrap:wrap; gap:8px; align-items:center; border:1.5px dashed var(--border,#ccc); border-radius:14px; padding:12px; cursor:pointer; font-weight:600;}
+.agm .pick input{position:absolute; opacity:0; width:1px; height:1px;} .agm .pick span{font-weight:400; font-size:13px; color:var(--muted,#777);}
+.agm button.big{width:100%; margin:14px 0 8px; padding:14px; font-size:16px;}
 </style>
-<div class="agm" id="agm" hidden role="dialog" aria-label="Agent Mode"><main>
-  <header><div><h2>Aviqo Agent</h2><small>All Work Specialists. One Brain.</small></div><button type="button" data-a="close">✕ Close</button></header>
+<div class="agm" id="agm" hidden role="dialog" aria-label="Agent Mode">
+  <div class="agtop"><div><b>🤖 Aviqo Agent</b><small>All Work Specialists. One Brain.</small></div><button type="button" data-a="close">✕ Band karo</button></div>
+  <main>
+  <h2>Kya kaam karwana hai?</h2>
+  <ol class="how"><li><i>1</i><b>Kaam likho</b><span>Seedhe shabdon mein</span></li><li><i>2</i><b>Plan dekho</b><span>Theek ho to manzoori do</span></li><li><i>3</i><b>Report lo</b><span>Copy ya download karo</span></li></ol>
   <div class="card">
-    <textarea id="agGoal" rows="3" maxlength="600" placeholder="Describe the task. Example: Create a marketing campaign for my startup"></textarea>
-    <div class="row"><input type="file" id="agFile" accept=".txt,.md,.csv,.json,.html,.js,.py,.css,.log"><small>Optional text file (txt, csv, md, code)</small></div>
-    <div class="row"><button type="button" class="go" data-a="plan">Plan task</button></div>
-    <small id="agTools">Checking connected tools…</small>
+    <textarea id="agGoal" rows="4" maxlength="600" placeholder="Yahan apna kaam likho…"></textarea>
+    <div class="eg"><small>Ya ek example chuno:</small>
+      <button type="button" data-a="eg">Mere startup ke liye marketing campaign banao</button>
+      <button type="button" data-a="eg">Exam ki taiyari ka 7 din ka plan banao</button>
+      <button type="button" data-a="eg">Meri bakery ke liye Instagram posts likho</button></div>
+    <label class="pick">📎 File jodo (optional)<input type="file" id="agFile" accept=".txt,.md,.csv,.json,.html,.js,.py,.css,.log"><span id="agFileName">txt, csv, md ya code file</span></label>
+    <button type="button" class="go big" data-a="plan">Plan banao →</button>
+    <small id="agTools">Jude hue tools check ho rahe hain…</small>
   </div>
   <div class="card" id="agState" hidden><span class="badge" id="agBadge"></span> <span id="agMsg" role="status"></span><div class="bar"><i id="agBar" style="width:0"></i></div>
     <textarea id="agSteps" rows="6" aria-label="Plan, one step per line"></textarea>
-    <div class="row"><button type="button" class="go" data-a="run">Approve plan</button><button type="button" data-a="pause">Pause</button><button type="button" data-a="cancel">Cancel task</button></div>
+    <div class="row"><button type="button" class="go" data-a="run">✓ Manzoor, shuru karo</button><button type="button" data-a="pause">Roko</button><button type="button" data-a="cancel">Naya kaam</button></div>
   </div>
   <div id="agOut"></div>
   <div class="card" id="agEnd" hidden><b>Deliverable</b>
@@ -8170,9 +8187,9 @@ body.dark-theme .agm{background:var(--bg,#212121);}
   function status(s,msg){ if(!T) return; T.status=s; if(msg!==undefined) T.msg=msg; save(); paint(); }
   function paint(){
     $('agState').hidden=!T; if(!T){ $('agEnd').hidden=true; $('agOut').textContent=''; return; }
-    $('agBadge').textContent=T.status; $('agMsg').textContent=T.msg||'';
+    $('agBadge').textContent={'Planning':'Plan ban raha hai','Waiting for Approval':'Aapki manzoori chahiye','In Progress':'Kaam chal raha hai','Paused':'Ruka hua','Completed':'Poora ho gaya ✅','Failed':'Atak gaya'}[T.status]||T.status; $('agMsg').textContent=T.msg||'';
     var total=T.steps.length||1; $('agBar').style.width=Math.round(T.done.length/total*100)+'%';
-    var b=box.querySelector('[data-a=run]'); b.textContent=T.status==='Failed'?'Retry step':T.done.length?'Resume':'Approve plan';
+    var b=box.querySelector('[data-a=run]'); b.textContent=T.status==='Failed'?'Dobara try karo':T.done.length?'Aage chalao':'✓ Manzoor, shuru karo';
     b.disabled=running||!T.steps.length||T.status==='Completed';
     box.querySelector('[data-a=pause]').disabled=!running; box.querySelector('[data-a=plan]').disabled=running;
     $('agSteps').disabled=running||T.done.length>0;
@@ -8204,7 +8221,7 @@ body.dark-theme .agm{background:var(--bg,#212121);}
     var my=++gen; T={owner:owner(),goal:goal,steps:[],done:[],file:fileData,status:'Planning',msg:'Building a plan…'}; running=true; redraw();
     ask('Make a plan for this task: "'+goal+'". Reply only with a numbered list of 3 to 6 short steps. Start a step with [WEB] only if it needs current information from the internet. Only plan work that produces text. Same language as the task.','quick')
     .then(function(d){ if(my!==gen) return; var s=parse(d.reply); if(!s.length) throw new Error('Could not read a plan. Describe the task more clearly.');
-      running=false; T.steps=s; $('agSteps').value=s.join('\n'); status('Waiting for Approval','Review or edit the plan, then approve. Each step uses credits.'); })
+      running=false; T.steps=s; $('agSteps').value=s.join('\n'); status('Waiting for Approval','Plan padho (badal bhi sakte ho), phir neeche Manzoor dabao. Har step par credits lagte hain.'); })
     .catch(function(e){ if(my!==gen) return; running=false; status('Failed',e.message+' Press “Plan task” again.'); });
   }
   function next(my){
@@ -8226,13 +8243,14 @@ body.dark-theme .agm{background:var(--bg,#212121);}
   function tools(){
     fetch('/api/chat?connectors=status',{credentials:'same-origin'}).then(function(r){ return r.json(); }).then(function(j){
       var on=Object.keys(j.connected||{}).filter(function(k){ return j.connected[k]; });
-      $('agTools').textContent='Tools: web search, text file reading, document export'+(on.length?', connected: '+on.join(', '):'. No accounts connected (see Plugins).');
+      $('agTools').textContent='Kar sakta hai: internet search, text file padhna, report banana'+(on.length?'. Jude hue account: '+on.join(', '):'. Koi account juda nahi hai (Plugins mein jodo).');
       $('agMailBtn').hidden=on.indexOf('gmail')<0;
     }).catch(function(){ $('agTools').textContent='Could not check connected accounts.'; });
   }
   function open(){ box.hidden=false; if(!running){ T=load(); if(T&&(T.status==='In Progress'||T.status==='Planning')){ T.status='Paused'; T.msg='The task was interrupted. Resume to continue.'; } redraw(); } tools(); }
   var act={
     close:function(){ box.hidden=true; },
+    eg:function(e){ if(!running){ $('agGoal').value=e.textContent; $('agGoal').focus(); } },
     plan:plan,
     run:function(){ if(running||!T) return; if(!T.done.length) T.steps=$('agSteps').value.split('\n').map(function(x){ return x.trim(); }).filter(Boolean).slice(0,6); running=true; pauseAsked=false; next(++gen); },
     pause:function(){ pauseAsked=true; $('agMsg').textContent='Will pause after the current step.'; },
@@ -8250,9 +8268,9 @@ body.dark-theme .agm{background:var(--bg,#212121);}
       .catch(function(e){ btn.disabled=false; status('Failed','Email not confirmed as sent: '+e.message); });
     }
   };
-  box.addEventListener('click',function(e){ var b=e.target.closest('[data-a]'); if(b) act[b.getAttribute('data-a')](); });
+  box.addEventListener('click',function(e){ var b=e.target.closest('[data-a]'); if(b) act[b.getAttribute('data-a')](b); });
   $('agFile').addEventListener('change',function(){
-    var f=this.files[0]; fileData=null; if(!f) return;
+    var f=this.files[0]; fileData=null; $('agFileName').textContent=f?f.name:'txt, csv, md ya code file'; if(!f) return;
     if(f.size>200000){ this.value=''; alert('File is too large (max 200 KB).'); return; }
     f.text().then(function(t){ fileData={name:f.name,text:t.slice(0,12000)}; });
   });
