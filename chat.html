@@ -8149,23 +8149,23 @@ body.dark-theme .agm{background:var(--bg,#212121);}
 .agm button.big{width:100%; margin:14px 0 8px; padding:14px; font-size:16px;}
 </style>
 <div class="agm" id="agm" hidden role="dialog" aria-label="Agent Mode">
-  <div class="agtop"><div><b>🤖 Aviqo Agent</b><small>All Work Specialists. One Brain.</small></div><button type="button" data-a="close">✕ Band karo</button></div>
+  <div class="agtop"><div><b>🤖 Aviqo Agent</b><small>All Work Specialists. One Brain.</small></div><button type="button" data-a="close">✕ Close</button></div>
   <main>
-  <h2>Kya kaam karwana hai?</h2>
-  <ol class="how"><li><i>1</i><b>Kaam likho</b><span>Seedhe shabdon mein</span></li><li><i>2</i><b>Plan dekho</b><span>Theek ho to manzoori do</span></li><li><i>3</i><b>Report lo</b><span>Copy ya download karo</span></li></ol>
+  <h2>What should the agent do?</h2>
+  <ol class="how"><li><i>1</i><b>Describe</b><span>In simple words</span></li><li><i>2</i><b>Review plan</b><span>Approve if it looks right</span></li><li><i>3</i><b>Get report</b><span>Copy or download</span></li></ol>
   <div class="card">
-    <textarea id="agGoal" rows="4" maxlength="600" placeholder="Yahan apna kaam likho…"></textarea>
-    <div class="eg"><small>Ya ek example chuno:</small>
-      <button type="button" data-a="eg">Mere startup ke liye marketing campaign banao</button>
-      <button type="button" data-a="eg">Exam ki taiyari ka 7 din ka plan banao</button>
-      <button type="button" data-a="eg">Meri bakery ke liye Instagram posts likho</button></div>
-    <label class="pick">📎 File jodo (optional)<input type="file" id="agFile" accept=".txt,.md,.csv,.json,.html,.js,.py,.css,.log"><span id="agFileName">txt, csv, md ya code file</span></label>
-    <button type="button" class="go big" data-a="plan">Plan banao →</button>
-    <small id="agTools">Jude hue tools check ho rahe hain…</small>
+    <textarea id="agGoal" rows="4" maxlength="600" placeholder="Type your task here…"></textarea>
+    <div class="eg"><small>Or pick an example:</small>
+      <button type="button" data-a="eg">Create a marketing campaign for my startup</button>
+      <button type="button" data-a="eg">Make a 7-day exam preparation plan</button>
+      <button type="button" data-a="eg">Write Instagram posts for my bakery</button></div>
+    <label class="pick">📎 Attach a file (optional)<input type="file" id="agFile" accept=".txt,.md,.csv,.json,.html,.js,.py,.css,.log"><span id="agFileName">txt, csv, md or code file</span></label>
+    <button type="button" class="go big" data-a="plan">Create plan →</button>
+    <small id="agTools">Checking connected tools…</small>
   </div>
   <div class="card" id="agState" hidden><span class="badge" id="agBadge"></span> <span id="agMsg" role="status"></span><div class="bar"><i id="agBar" style="width:0"></i></div>
     <textarea id="agSteps" rows="6" aria-label="Plan, one step per line"></textarea>
-    <div class="row"><button type="button" class="go" data-a="run">✓ Manzoor, shuru karo</button><button type="button" data-a="pause">Roko</button><button type="button" data-a="cancel">Naya kaam</button></div>
+    <div class="row"><button type="button" class="go" data-a="run">✓ Approve and start</button><button type="button" data-a="pause">Pause</button><button type="button" data-a="cancel">New task</button></div>
   </div>
   <div id="agOut"></div>
   <div class="card" id="agEnd" hidden><b>Deliverable</b>
@@ -8187,9 +8187,9 @@ body.dark-theme .agm{background:var(--bg,#212121);}
   function status(s,msg){ if(!T) return; T.status=s; if(msg!==undefined) T.msg=msg; save(); paint(); }
   function paint(){
     $('agState').hidden=!T; if(!T){ $('agEnd').hidden=true; $('agOut').textContent=''; return; }
-    $('agBadge').textContent={'Planning':'Plan ban raha hai','Waiting for Approval':'Aapki manzoori chahiye','In Progress':'Kaam chal raha hai','Paused':'Ruka hua','Completed':'Poora ho gaya ✅','Failed':'Atak gaya'}[T.status]||T.status; $('agMsg').textContent=T.msg||'';
+    $('agBadge').textContent={'Planning':'Planning','Waiting for Approval':'Waiting for Approval','In Progress':'In Progress','Paused':'Paused','Completed':'Completed ✅','Failed':'Failed'}[T.status]||T.status; $('agMsg').textContent=T.msg||'';
     var total=T.steps.length||1; $('agBar').style.width=Math.round(T.done.length/total*100)+'%';
-    var b=box.querySelector('[data-a=run]'); b.textContent=T.status==='Failed'?'Dobara try karo':T.done.length?'Aage chalao':'✓ Manzoor, shuru karo';
+    var b=box.querySelector('[data-a=run]'); b.textContent=T.status==='Failed'?'Try again':T.done.length?'Resume':'✓ Approve and start';
     b.disabled=running||!T.steps.length||T.status==='Completed';
     box.querySelector('[data-a=pause]').disabled=!running; box.querySelector('[data-a=plan]').disabled=running;
     $('agSteps').disabled=running||T.done.length>0;
@@ -8218,11 +8218,12 @@ body.dark-theme .agm{background:var(--bg,#212121);}
   }
   function plan(){
     var goal=$('agGoal').value.trim(); if(!goal||running) return;
+    setTimeout(function(){ $('agState').scrollIntoView({behavior:'smooth',block:'center'}); },100);
     var my=++gen; T={owner:owner(),goal:goal,steps:[],done:[],file:fileData,status:'Planning',msg:'Building a plan…'}; running=true; redraw();
     ask('Make a plan for this task: "'+goal+'". Reply only with a numbered list of 3 to 6 short steps. Start a step with [WEB] only if it needs current information from the internet. Only plan work that produces text. Same language as the task.','quick')
     .then(function(d){ if(my!==gen) return; var s=parse(d.reply); if(!s.length) throw new Error('Could not read a plan. Describe the task more clearly.');
-      running=false; T.steps=s; $('agSteps').value=s.join('\n'); status('Waiting for Approval','Plan padho (badal bhi sakte ho), phir neeche Manzoor dabao. Har step par credits lagte hain.'); })
-    .catch(function(e){ if(my!==gen) return; running=false; status('Failed',e.message+' Press “Plan task” again.'); });
+      running=false; T.steps=s; $('agSteps').value=s.join('\n'); status('Waiting for Approval','Read the plan (you can edit it), then approve it below. Each step uses credits.'); })
+    .catch(function(e){ if(my!==gen) return; running=false; status('Failed',e.message+' Press “Create plan” again.'); });
   }
   function next(my){
     if(my!==gen||!T) return;
@@ -8243,7 +8244,7 @@ body.dark-theme .agm{background:var(--bg,#212121);}
   function tools(){
     fetch('/api/chat?connectors=status',{credentials:'same-origin'}).then(function(r){ return r.json(); }).then(function(j){
       var on=Object.keys(j.connected||{}).filter(function(k){ return j.connected[k]; });
-      $('agTools').textContent='Kar sakta hai: internet search, text file padhna, report banana'+(on.length?'. Jude hue account: '+on.join(', '):'. Koi account juda nahi hai (Plugins mein jodo).');
+      $('agTools').textContent='Can do: web search, read text files, create reports'+(on.length?'. Connected: '+on.join(', '):'. No accounts connected (add them in Plugins).');
       $('agMailBtn').hidden=on.indexOf('gmail')<0;
     }).catch(function(){ $('agTools').textContent='Could not check connected accounts.'; });
   }
@@ -8270,7 +8271,7 @@ body.dark-theme .agm{background:var(--bg,#212121);}
   };
   box.addEventListener('click',function(e){ var b=e.target.closest('[data-a]'); if(b) act[b.getAttribute('data-a')](b); });
   $('agFile').addEventListener('change',function(){
-    var f=this.files[0]; fileData=null; $('agFileName').textContent=f?f.name:'txt, csv, md ya code file'; if(!f) return;
+    var f=this.files[0]; fileData=null; $('agFileName').textContent=f?f.name:'txt, csv, md or code file'; if(!f) return;
     if(f.size>200000){ this.value=''; alert('File is too large (max 200 KB).'); return; }
     f.text().then(function(t){ fileData={name:f.name,text:t.slice(0,12000)}; });
   });
