@@ -8171,7 +8171,8 @@ body.dark-theme .agm{background:var(--bg,#212121);}
   <div class="card" id="agEnd" hidden><b>Deliverable</b>
     <div class="row"><button type="button" class="go" data-a="doc">Download Word</button><button type="button" data-a="copy">Copy</button><button type="button" data-a="mail" id="agMailBtn" hidden>Email this…</button></div>
     <div id="agMail" hidden><input type="email" id="agTo" placeholder="Recipient email"><input type="text" id="agSub" placeholder="Subject"><textarea id="agBody" rows="7"></textarea>
-      <small>Nothing is sent until you press the button below.</small><div class="row"><button type="button" class="go" data-a="send">Approve and send</button><button type="button" data-a="nosend">Don’t send</button></div></div>
+      <small>Nothing is sent until you press the button below.</small><div class="row"><button type="button" class="go" data-a="send">Approve and send</button><button type="button" data-a="nosend">Don’t send</button></div>
+      <p id="agMailMsg" role="alert" style="font-weight:600;margin:12px 0 0;overflow-wrap:anywhere"></p></div>
   </div>
 </main></div>
 <script>
@@ -8262,11 +8263,14 @@ body.dark-theme .agm{background:var(--bg,#212121);}
     mail:function(){ $('agMail').hidden=false; $('agSub').value=T.goal.slice(0,120); $('agBody').value=report().slice(0,18000); T.before=T.status; status('Waiting for Approval','Check recipient, subject and text before sending.'); },
     nosend:function(){ $('agMail').hidden=true; status(T.before||'Completed','Nothing was sent.'); },
     send:function(){
-      var btn=box.querySelector('[data-a=send]'); btn.disabled=true;
-      fetch('/api/chat?connectors=send',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:$('agTo').value,subject:$('agSub').value,body:$('agBody').value,approved:true})})
-      .then(function(r){ return r.json().then(function(d){ if(!r.ok||!d.sent) throw new Error(d.error||'Send failed.'); }); })
-      .then(function(){ btn.disabled=false; $('agMail').hidden=true; status(T.before||'Completed','Email sent to '+$('agTo').value+'.'); })
-      .catch(function(e){ btn.disabled=false; status('Failed','Email not confirmed as sent: '+e.message); });
+      var btn=box.querySelector('[data-a=send]'), out=$('agMailMsg'), to=$('agTo').value.trim(), code=0;
+      function say(t,c){ out.textContent=t; out.style.color=c||''; out.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+      btn.disabled=true; btn.textContent='Sending…'; say('Sending your email…');
+      fetch('/api/chat?connectors=send',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:to,subject:$('agSub').value,body:$('agBody').value,approved:true})})
+      .then(function(r){ code=r.status; return r.text().then(function(t){ var d={}; try{ d=JSON.parse(t); }catch(e){} if(!d.sent) throw new Error(d.error||('Server did not confirm sending: '+t.slice(0,120))); }); })
+      .then(function(){ say('✅ Email sent to '+to+'. Check Inbox or Spam.','#16a34a'); status(T.before||'Completed','Email sent to '+to+'.'); })
+      .catch(function(e){ say('❌ Not sent (code '+code+'): '+e.message,'#dc2626'); status('Failed','Email not sent.'); })
+      .then(function(){ btn.disabled=false; btn.textContent='Approve and send'; });
     }
   };
   box.addEventListener('click',function(e){ var b=e.target.closest('[data-a]'); if(b) act[b.getAttribute('data-a')](b); });
