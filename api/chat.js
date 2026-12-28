@@ -3601,7 +3601,12 @@ const CONNECTORS = (() => {
   async function access(e, id) {
     const t = await getTok(e, id); if (!t) throw new Error(id + ' is not connected');
     if (t.refresh && t.exp && t.exp < Date.now() + 60000) {
-      const r = await exchange(C[id], { refresh_token: t.refresh, grant_type: 'refresh_token' });
+      let r;
+      try { r = await exchange(C[id], { refresh_token: t.refresh, grant_type: 'refresh_token' }); }
+      catch (err) {
+        console.error('connector refresh failed', id, err && err.message);
+        throw new Error(id + ' ka connection expire ho gaya. Plugins mein Disconnect karke dobara Connect karein. (' + String((err && err.message) || err).slice(0, 60) + ')');
+      }
       t.access = r.access_token; t.exp = Date.now() + (r.expires_in || 3600) * 1000; if (r.refresh_token) t.refresh = r.refresh_token; await setTok(e, id, t);
     }
     return t.access;
