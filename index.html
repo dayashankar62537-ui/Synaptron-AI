@@ -3079,8 +3079,21 @@ body{animation:avPageIn .8s var(--ease-out) both;}
   function avEl(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
 
   // ---- credits ----
+  let avServer = null;   // real balance from the server, same as the chat page
+  async function avSync(){
+    if(!avUser()) return;
+    try{
+      const r = await fetch('/api/chat', { cache:'no-store', method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ balanceOnly:true }) });
+      const d = await r.json();
+      if(r.ok && typeof d.credits === 'number'){ avServer = d.credits; avRenderCredits(); }
+    }catch(e){}
+  }
+  setTimeout(avSync, 300);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) avSync(); });
+  setInterval(function(){ if(!document.hidden) avSync(); }, 60000);
   function avGetCredits(){
     const u = avUser(); if(!u) return null;
+    if(avServer !== null) return avServer;
     if(typeof u.credits === 'number') return u.credits;   // the server value wins when /api/me sends one
     ensureAccount(u);
     const a = readAccount(u);
@@ -3088,7 +3101,8 @@ body{animation:avPageIn .8s var(--ease-out) both;}
   }
   function avSetCredits(n){
     const u = avUser(); if(!u) return;
-    n = Math.max(0, Math.round(n));
+    n = Math.max(0, Math.round(n * 2) / 2);
+    if(avServer !== null){ avServer = n; setTimeout(avSync, 8000); }
     try{
       if(typeof u.credits === 'number'){ u.credits = n; localStorage.setItem(STORAGE_KEY, JSON.stringify(u)); }
       else { const a = readAccount(u); a.credits = n; localStorage.setItem(acctKey(u), JSON.stringify(a)); }
