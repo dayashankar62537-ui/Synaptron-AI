@@ -8112,184 +8112,25 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
   };
 })();
 </script>
-<!-- Agent Mode v2 -->
+<!-- Home mode switcher: Chat, Search, Research -->
 <style>
 .ag-modes{display:none; justify-content:center; flex-wrap:wrap; gap:8px; margin:10px 0 0;}
 .cc .cc-stage.is-empty .ag-modes{display:flex;}
 .ag-modes button{border:1px solid var(--border,#ddd); background:var(--surface,#fff); color:var(--text,#111); border-radius:99px; padding:7px 16px; font:600 13px 'Inter',sans-serif; cursor:pointer;}
 .ag-modes button.on{background:var(--text,#111); color:var(--surface,#fff); border-color:transparent;}
-.agm{position:fixed; inset:0; z-index:2600; overflow:auto; background:var(--bg,#fff); color:var(--text,#111); font:15px/1.6 'Inter',sans-serif;}
-body.dark-theme .agm{background:var(--bg,#212121);}
-.agm[hidden],.agm [hidden]{display:none !important;}
-.agm main{max-width:780px; margin:0 auto; padding:18px 16px calc(80px + env(safe-area-inset-bottom,0px));}
-.agm small{color:var(--muted,#777);}
-.agm .card{border:1px solid var(--border,#ddd); border-radius:18px; background:var(--surface,#fff); padding:16px; margin:14px 0; box-shadow:0 14px 34px -28px rgba(0,0,0,.55);}
-.agm input[type=text],.agm input[type=email],.agm textarea{width:100%; box-sizing:border-box; border:1px solid var(--border,#ddd); border-radius:12px; padding:10px 12px; background:transparent; color:inherit; font:inherit; margin:6px 0; resize:vertical;}
-.agm button{border:1px solid var(--border,#ddd); background:transparent; color:inherit; border-radius:99px; padding:9px 18px; font:600 14px 'Inter',sans-serif; cursor:pointer;}
-.agm button.go{background:var(--text,#111); color:var(--surface,#fff); border:0;}
-.agm button:disabled{opacity:.45; cursor:default;}
-.agm .row{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px;}
-.agm .badge{display:inline-block; border-radius:99px; padding:3px 12px; font-size:12px; font-weight:700; border:1.5px solid currentColor;}
-.agm .bar{height:6px; border-radius:9px; background:var(--border,#ddd); overflow:hidden; margin-top:10px;}
-.agm .bar i{display:block; height:100%; background:var(--text,#111); transition:width .4s;}
-.agm details div{white-space:pre-wrap; overflow-wrap:anywhere; margin-top:8px;}
-.agm details a{display:block; font-size:13px; color:inherit; text-decoration:underline; overflow-wrap:anywhere;}
-.agm summary{cursor:pointer; font-weight:600;}
-.agm .agtop{position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; align-items:center; gap:10px; padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px; background:var(--surface,#fff); border-bottom:1px solid var(--border,#ddd);}
-.agm .agtop b{display:block; font:700 18px 'Space Grotesk','Inter',sans-serif;}
-.agm h2{text-align:center; margin:14px 0; font:700 26px 'Space Grotesk','Inter',sans-serif;}
-.agm .how{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;}
-.agm .how li{border:1px solid var(--border,#ddd); border-radius:16px; padding:12px 6px;}
-.agm .how i{display:inline-grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--text,#111); color:var(--surface,#fff); font:700 13px 'Inter',sans-serif;}
-.agm .how b{display:block; margin-top:6px; font-size:14px;} .agm .how span{display:block; font-size:12px; line-height:1.35; color:var(--muted,#777);}
-.agm .eg{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0 14px;} .agm .eg small{width:100%;}
-.agm .eg button{font-weight:500; font-size:13px; padding:7px 13px; text-align:left;}
-.agm .pick{display:flex; flex-wrap:wrap; gap:8px; align-items:center; border:1.5px dashed var(--border,#ccc); border-radius:14px; padding:12px; cursor:pointer; font-weight:600;}
-.agm .pick input{position:absolute; opacity:0; width:1px; height:1px;} .agm .pick span{font-weight:400; font-size:13px; color:var(--muted,#777);}
-.agm button.big{width:100%; margin:14px 0 8px; padding:14px; font-size:16px;}
 </style>
-<div class="agm" id="agm" hidden role="dialog" aria-label="Agent Mode">
-  <div class="agtop"><div><b>🤖 Aviqo Agent</b><small>All Work Specialists. One Brain.</small></div><button type="button" data-a="close">✕ Close</button></div>
-  <main>
-  <h2>What should the agent do?</h2>
-  <ol class="how"><li><i>1</i><b>Describe</b><span>In simple words</span></li><li><i>2</i><b>Review plan</b><span>Approve if it looks right</span></li><li><i>3</i><b>Get report</b><span>Copy or download</span></li></ol>
-  <div class="card">
-    <textarea id="agGoal" rows="4" maxlength="600" placeholder="Type your task here…"></textarea>
-    <div class="eg"><small>Or pick an example:</small>
-      <button type="button" data-a="eg">Create a marketing campaign for my startup</button>
-      <button type="button" data-a="eg">Make a 7-day exam preparation plan</button>
-      <button type="button" data-a="eg">Write Instagram posts for my bakery</button></div>
-    <label class="pick">📎 Attach a file (optional)<input type="file" id="agFile" accept=".txt,.md,.csv,.json,.html,.js,.py,.css,.log"><span id="agFileName">txt, csv, md or code file</span></label>
-    <button type="button" class="go big" data-a="plan">Create plan →</button>
-    <small id="agTools">Checking connected tools…</small>
-  </div>
-  <div class="card" id="agState" hidden><span class="badge" id="agBadge"></span> <span id="agMsg" role="status"></span><div class="bar"><i id="agBar" style="width:0"></i></div>
-    <textarea id="agSteps" rows="6" aria-label="Plan, one step per line"></textarea>
-    <div class="row"><button type="button" class="go" data-a="run">✓ Approve and start</button><button type="button" data-a="pause">Pause</button><button type="button" data-a="cancel">New task</button></div>
-  </div>
-  <div id="agOut"></div>
-  <div class="card" id="agEnd" hidden><b>Deliverable</b>
-    <div class="row"><button type="button" class="go" data-a="doc">Download Word</button><button type="button" data-a="copy">Copy</button><button type="button" data-a="mail" id="agMailBtn" hidden>Email this…</button></div>
-    <div id="agMail" hidden><input type="email" id="agTo" placeholder="Recipient email"><input type="text" id="agSub" placeholder="Subject"><textarea id="agBody" rows="7"></textarea>
-      <small>Nothing is sent until you press the button below.</small><div class="row"><button type="button" class="go" data-a="send">Approve and send</button><button type="button" data-a="nosend">Don’t send</button></div>
-      <p id="agMailMsg" role="alert" style="font-weight:600;margin:12px 0 0;overflow-wrap:anywhere"></p></div>
-  </div>
-</main></div>
 <script>
 (function(){
-  var box=document.getElementById('agm'), sel=document.getElementById('ccMode'), input=document.getElementById('chatInput');
-  if(!box||!input) return;
-  var $=function(id){ return document.getElementById(id); };
-  var KEY='aviqo_agent_task', T=null, running=false, pauseAsked=false, gen=0, fileData=null;
-  function owner(){ try{ return (JSON.parse(localStorage.getItem('aviqo_user'))||{}).email||'guest'; }catch(e){ return 'guest'; } }
-  function save(){ try{ T?localStorage.setItem(KEY,JSON.stringify(T)):localStorage.removeItem(KEY); }catch(e){} }
-  function load(){ try{ var t=JSON.parse(localStorage.getItem(KEY)); return t&&t.owner===owner()?t:null; }catch(e){ return null; } }
-  function plain(s){ return String(s).replace(/\*\*|^#+\s*/gm,''); }
-  function status(s,msg){ if(!T) return; T.status=s; if(msg!==undefined) T.msg=msg; save(); paint(); }
-  function paint(){
-    $('agState').hidden=!T; if(!T){ $('agEnd').hidden=true; $('agOut').textContent=''; return; }
-    $('agBadge').textContent={'Planning':'Planning','Waiting for Approval':'Waiting for Approval','In Progress':'In Progress','Paused':'Paused','Completed':'Completed ✅','Failed':'Failed'}[T.status]||T.status; $('agMsg').textContent=T.msg||'';
-    var total=T.steps.length||1; $('agBar').style.width=Math.round(T.done.length/total*100)+'%';
-    var b=box.querySelector('[data-a=run]'); b.textContent=T.status==='Failed'?'Try again':T.done.length?'Resume':'✓ Approve and start';
-    b.disabled=running||!T.steps.length||T.status==='Completed';
-    box.querySelector('[data-a=pause]').disabled=!running; box.querySelector('[data-a=plan]').disabled=running;
-    $('agSteps').disabled=running||T.done.length>0;
-    $('agEnd').hidden=!T.done.length;
-  }
-  function card(x,i){
-    var el=document.createElement('details'); el.className='card'; el.open=i===T.done.length-1;
-    var s=document.createElement('summary'); s.textContent='✓ '+(i+1)+'. '+x.title;
-    var d=document.createElement('div'); d.textContent=plain(x.reply); el.appendChild(s); el.appendChild(d);
-    x.sources.forEach(function(u){ var a=document.createElement('a'); a.href=u.url; a.target='_blank'; a.rel='noopener'; a.textContent='Source: '+u.title; el.appendChild(a); });
-    $('agOut').appendChild(el);
-  }
-  function redraw(){ $('agOut').textContent=''; if(T){ $('agGoal').value=T.goal; $('agSteps').value=T.steps.join('\n'); T.done.forEach(card); } paint(); }
-  function ask(message,mode,file){
-    var body={message:message.slice(0,3900),mode:mode,history:[],agent:true}; if(file) body.file=file;
-    return fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){
-      if(window.aviqoRefreshCredits) window.aviqoRefreshCredits();
-      if(!r.ok||!d.reply) throw new Error(d.error||'No reply from the server.');
-      if(d.searchFailed||(mode==='web'&&!(d.sources||[]).length)) throw new Error('Web search returned no sources, so this step was not marked done.');
-      return d; }); });
-  }
-  function parse(text){
-    return text.split('\n').map(function(l){ return l.trim(); }).filter(function(l){ return /^(\d+[.)]|[-*•])\s+/.test(l); })
-      .map(function(l){ return l.replace(/^(\d+[.)]|[-*•])\s+/,'').replace(/\*\*/g,''); }).slice(0,6);
-  }
-  function plan(){
-    var goal=$('agGoal').value.trim(); if(!goal||running) return;
-    setTimeout(function(){ $('agState').scrollIntoView({behavior:'smooth',block:'center'}); },100);
-    var my=++gen; T={owner:owner(),goal:goal,steps:[],done:[],file:fileData,status:'Planning',msg:'Building a plan…'}; running=true; redraw();
-    ask('Make a plan for this task: "'+goal+'". Reply only with a numbered list of 3 to 6 short steps. Start a step with [WEB] only if it needs current information from the internet. Only plan work that produces text. Same language as the task.','quick')
-    .then(function(d){ if(my!==gen) return; var s=parse(d.reply); if(!s.length) throw new Error('Could not read a plan. Describe the task more clearly.');
-      running=false; T.steps=s; $('agSteps').value=s.join('\n'); status('Waiting for Approval','Read the plan (you can edit it), then approve it below. Each step uses credits.'); })
-    .catch(function(e){ if(my!==gen) return; running=false; status('Failed',e.message+' Press “Create plan” again.'); });
-  }
-  function next(my){
-    if(my!==gen||!T) return;
-    if(pauseAsked){ running=false; status('Paused','Paused. Resume any time.'); return; }
-    var at=T.done.length;
-    if(at>=T.steps.length){ running=false; status('Completed','All '+at+' steps finished.'); return; }
-    var web=/^\[web\]/i.test(T.steps[at]), title=T.steps[at].replace(/^\[web\]\s*/i,'');
-    status('In Progress','Step '+(at+1)+' of '+T.steps.length+': '+title);
-    var notes=T.done.map(function(x){ return x.title+': '+x.reply.slice(0,500); }).join('\n').slice(-2400);
-    var msg=web?(title+' ('+T.goal+')').slice(0,300):'Overall task: '+T.goal+'\n'+(notes?'Work so far:\n'+notes+'\n':'')+'Do only this step, completely and practically: '+title+'. Do not invent facts or numbers. Do not claim to have sent, posted or bought anything.';
-    ask(msg,web?'web':(T.file?'file':'quick'),web?null:T.file).then(function(d){
-      if(my!==gen) return;
-      T.done.push({title:title,reply:d.reply,sources:(d.sources||[]).filter(function(u){ return /^https?:\/\//.test(u.url||''); }).map(function(u){ return {url:u.url,title:u.title||u.url}; })});
-      save(); card(T.done[at],at); next(my);
-    }).catch(function(e){ if(my!==gen) return; running=false; status('Failed',e.message); });
-  }
-  function report(){ return T.goal+'\n\n'+T.done.map(function(x){ return x.title+'\n\n'+plain(x.reply)+x.sources.map(function(s){ return '\n'+s.url; }).join(''); }).join('\n\n'); }
-  function tools(){
-    fetch('/api/chat?connectors=status',{credentials:'same-origin'}).then(function(r){ return r.json(); }).then(function(j){
-      var on=Object.keys(j.connected||{}).filter(function(k){ return j.connected[k]; });
-      $('agTools').textContent='Can do: web search, read text files, create reports'+(on.length?'. Connected: '+on.join(', '):'. No accounts connected (add them in Plugins).');
-      $('agMailBtn').hidden=on.indexOf('gmail')<0;
-    }).catch(function(){ $('agTools').textContent='Could not check connected accounts.'; });
-  }
-  function open(){ box.hidden=false; if(!running){ T=load(); if(T&&(T.status==='In Progress'||T.status==='Planning')){ T.status='Paused'; T.msg='The task was interrupted. Resume to continue.'; } redraw(); } tools(); }
-  var act={
-    close:function(){ box.hidden=true; },
-    eg:function(e){ if(!running){ $('agGoal').value=e.textContent; $('agGoal').focus(); } },
-    plan:plan,
-    run:function(){ if(running||!T) return; if(!T.done.length) T.steps=$('agSteps').value.split('\n').map(function(x){ return x.trim(); }).filter(Boolean).slice(0,6); running=true; pauseAsked=false; next(++gen); },
-    pause:function(){ pauseAsked=true; $('agMsg').textContent='Will pause after the current step.'; },
-    cancel:function(){ gen++; running=false; T=null; save(); $('agGoal').value=''; redraw(); },
-    copy:function(){ navigator.clipboard.writeText(report()).then(function(){ $('agMsg').textContent='Copied.'; }); },
-    doc:function(){ var h=report().replace(/[&<>]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }).replace(/\n/g,'<br>');
-      var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff<html><meta charset="utf-8"><body style="font-family:Calibri">'+h+'</body></html>'],{type:'application/msword'})); a.download='aviqo-agent-report.doc'; a.click(); },
-    mail:function(){ $('agMail').hidden=false; $('agSub').value=T.goal.slice(0,120); $('agBody').value=report().slice(0,18000); T.before=T.status; status('Waiting for Approval','Check recipient, subject and text before sending.'); },
-    nosend:function(){ $('agMail').hidden=true; status(T.before||'Completed','Nothing was sent.'); },
-    send:function(){
-      var btn=box.querySelector('[data-a=send]'), out=$('agMailMsg'), to=$('agTo').value.trim(), code=0;
-      function say(t,c){ out.textContent=t; out.style.color=c||''; out.scrollIntoView({behavior:'smooth',block:'nearest'}); }
-      btn.disabled=true; btn.textContent='Sending…'; say('Sending your email…');
-      fetch('/api/chat?connectors=send',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:to,subject:$('agSub').value,body:$('agBody').value,approved:true})})
-      .then(function(r){ code=r.status; return r.text().then(function(t){ var d={}; try{ d=JSON.parse(t); }catch(e){} if(!d.sent) throw new Error(d.error||('Server did not confirm sending: '+t.slice(0,120))); }); })
-      .then(function(){ say('✅ Email sent to '+to+'. Check Inbox or Spam.','#16a34a'); status(T.before||'Completed','Email sent to '+to+'.'); })
-      .catch(function(e){ say('❌ Not sent (code '+code+'): '+e.message,'#dc2626'); status('Failed','Email not sent.'); })
-      .then(function(){ btn.disabled=false; btn.textContent='Approve and send'; });
-    }
-  };
-  box.addEventListener('click',function(e){ var b=e.target.closest('[data-a]'); if(b) act[b.getAttribute('data-a')](b); });
-  $('agFile').addEventListener('change',function(){
-    var f=this.files[0]; fileData=null; $('agFileName').textContent=f?f.name:'txt, csv, md or code file'; if(!f) return;
-    if(f.size>200000){ this.value=''; alert('File is too large (max 200 KB).'); return; }
-    f.text().then(function(t){ fileData={name:f.name,text:t.slice(0,12000)}; });
-  });
-  // mode switcher on the home screen: Chat, Search, Research use the existing modes
+  var sel=document.getElementById('ccMode'), input=document.getElementById('chatInput');
+  if(!input) return;
   var bar=document.createElement('div'); bar.className='ag-modes';
-  [['Chat','quick'],['Search','web'],['Research','deep'],['Agent','agent']].forEach(function(m){
+  [['Chat','quick'],['Search','web'],['Research','deep']].forEach(function(m){
     var b=document.createElement('button'); b.type='button'; b.textContent=m[0]; b.dataset.m=m[1]; bar.appendChild(b);
   });
   var row=input.closest('.chat-input-row'); row.insertAdjacentElement('afterend',bar);
   function mark(){ var v=sel?sel.value:'quick'; bar.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on',b.dataset.m===v); }); }
-  bar.addEventListener('click',function(e){ var m=e.target.dataset.m; if(!m) return; if(m==='agent'){ open(); return; } if(sel){ sel.value=m; sel.dispatchEvent(new Event('change')); } mark(); });
+  bar.addEventListener('click',function(e){ var m=e.target.dataset.m; if(!m) return; if(sel){ sel.value=m; sel.dispatchEvent(new Event('change')); } mark(); });
   if(sel) sel.addEventListener('change',mark); mark();
-  var menu=document.getElementById('ccPlusMenu'), after=document.getElementById('ccShotItem');
-  if(menu&&after){ var it=document.createElement('button'); it.type='button'; it.className='cc-menu-item'; it.setAttribute('role','menuitem'); it.innerHTML='<svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01"/></svg><span>Agent Mode</span>'; after.insertAdjacentElement('beforebegin',it); it.addEventListener('click',function(){ menu.classList.remove('open'); open(); }); }
 })();
 </script>
 
