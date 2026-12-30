@@ -8134,5 +8134,18 @@ body.dark-theme .live-overlay .lv-bar{background:#212121;}
 })();
 </script>
 
+<!-- Smaller install popup (overrides /install.js) -->
+<style>
+html body #avInstall{width:min(270px,calc(100vw - 32px)); padding:12px; border-radius:14px; font-size:12px;}
+html body #avInstall .r{gap:9px;}
+html body #avInstall img{width:32px; height:32px; border-radius:8px;}
+html body #avInstall b{font-size:13px;}
+html body #avInstall span.d{font-size:11.5px; line-height:1.4;}
+html body #avInstall .a{gap:8px; margin-top:10px;}
+html body #avInstall .a button{padding:7px 10px; border-radius:9px; font-size:12.5px;}
+html body #avInstall .x{top:4px; right:5px; width:24px; height:24px; font-size:13px;}
+html body #avInstall .ios{margin-top:8px; padding:9px; font-size:11.5px;}
+@media (max-width:600px){ html body #avInstall{left:auto; right:12px;} }
+</style>
 </body>
 </html>
