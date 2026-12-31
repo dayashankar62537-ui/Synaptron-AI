@@ -267,6 +267,30 @@ function designPrompt(prompt) {
     ' Sharp, high detail. No watermark, no logo unless asked.').slice(0, 1400);
 }
 
+// ---- Exact text: the model paints only the background, the browser writes the words on top ----
+function overlayFor(prompt) {
+  const headline = headlineFor(prompt);
+  if (headline) {
+    const line = /new year/i.test(headline) ? 'May the new year bring you joy, good health and success!' : 'Wishing you and your family joy and happiness!';
+    return { headline, line };
+  }
+  const q = extractQuotedTexts(prompt);
+  return q.length && DESIGN_WORDS.test(prompt) ? { headline: q[0], line: q.slice(1).join(' ') } : null;
+}
+
+function backgroundPrompt(prompt, o) {
+  const scenes = [
+    [/new year/i, 'colorful fireworks over a glowing city skyline at night, deep navy blue sky, golden bokeh'],
+    [/diwali/i, 'glowing clay diyas and marigold flowers, warm golden bokeh, deep maroon night'],
+    [/holi/i, 'vibrant clouds of colored powder, joyful festive colors'],
+    [/birthday/i, 'balloons, confetti and soft party lights on a deep purple backdrop']
+  ];
+  const found = scenes.find((s) => s[0].test(o.headline));
+  const scene = found ? found[1] : prompt.replace(/["\u201c\u201d\u2018\u2019'][^"\u201c\u201d\u2018\u2019']*["\u201c\u201d\u2018\u2019']/g, ' ').replace(/\b(banao|bnao|poster|banner|card|post|images?|wishes|generate|create|make)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  return 'Cinematic, richly detailed festive background illustration: ' + (scene || 'elegant celebration lights') +
+    '. Calm darker open space in the middle. Absolutely no text, no letters, no numbers, no watermark.';
+}
+
 function buildPrompt(prompt) {
   const texts = extractQuotedTexts(prompt);
   const hasNonLatin = texts.some((t) => /[^\u0000-\u024f\u2000-\u206f]/.test(t));
@@ -480,7 +504,9 @@ async function handleImage(req, res, state) {
 
   // ---- Generate ----
   const deadline = Date.now() + BUDGET_MS;
-  const design = isDesign(prompt);
+  // Only pages that can draw text send overlay:true, so other pages keep the old behaviour.
+  const overlay = body.overlay === true ? overlayFor(prompt) : null;
+  const design = !overlay && isDesign(prompt);
   let usedModel = MODEL;
   let result = null;
   let fellBack = false;
@@ -496,7 +522,7 @@ async function handleImage(req, res, state) {
     }
   }
   if (!design || (!result.ok && deadline - Date.now() > 8000)) {
-    const finalPrompt = buildPrompt(prompt);
+    const finalPrompt = overlay ? backgroundPrompt(prompt, overlay) : buildPrompt(prompt);
     usedModel = MODEL;
     result = await callPollinations(key, finalPrompt, size, deadline);
     // If the model rejects or fails with a requested size, retry once with its default size. The response says so.
@@ -526,7 +552,7 @@ async function handleImage(req, res, state) {
 
   // Shrink the file for the browser (same pixel size, much smaller bytes). Falls back to the
   // original PNG if "sharp" is not installed or compression fails for any reason.
-  const compressed = await compressImage(result.image, design ? 1024 : MAX_SIDE, design ? Math.max(JPEG_QUALITY, 90) : JPEG_QUALITY);
+  const compressed = await compressImage(result.image, design || overlay ? 1024 : MAX_SIDE, design || overlay ? Math.max(JPEG_QUALITY, 90) : JPEG_QUALITY);
   const finalImage = compressed ? compressed.image : result.image;
   const actual = compressed ? { w: compressed.w, h: compressed.h } : providerSize;
   const fromProvider = compressed && compressed.srcW ? { w: compressed.srcW, h: compressed.srcH } : providerSize;
@@ -534,6 +560,7 @@ async function handleImage(req, res, state) {
   const sizeApplied = !!sizeSent && !fellBack && !!fromProvider && fromProvider.w === size[0] && fromProvider.h === size[1];
   return res.status(200).json({
     image: finalImage,
+    overlay,
     model: usedModel,
     counted,
     credits: creditsLeft,
