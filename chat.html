@@ -2250,19 +2250,14 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
 .lv-end{width:44px; height:44px; flex:none; border-radius:50%; border:0; background:#2563eb; color:#fff; display:grid; place-items:center; cursor:pointer;}
 .lv-end:hover{background:#1d4fd8;}
 .lv-ib:focus-visible, .lv-end:focus-visible{outline:2px solid #2563eb; outline-offset:2px;}
-  .cc .img-card[data-status="done"]{width:min(100%, 540px); border:0; padding:0; background:none;}
-  .cc .img-card[data-status="done"] .gen-img{width:min(100%, calc(70vh * var(--r, 1))); max-height:none; margin:0; border-radius:18px;}
-  .cc .img-desc{margin-top:12px; font-size:15.5px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text);}
-  .cc .img-bar{display:flex; flex-wrap:wrap; gap:2px; margin-top:8px; color:var(--muted);}
-  .cc .img-bar button{width:36px; height:36px; display:flex; align-items:center; justify-content:center; border:0; border-radius:8px; background:none; color:inherit; cursor:pointer;}
-  .cc .img-bar button:hover{background:var(--surface-2);}
-  .cc .img-bar button.on{color:var(--text); background:var(--surface-2);}
+  .cc .img-card[data-status="pending"]:not(.vid-card){width:min(100%, 360px);}
+  .cc .img-card[data-status="done"]:not(.vid-card){width:min(100%, 360px); border:0; padding:0; background:none;}
+  .cc .img-wrap{position:relative; width:fit-content; max-width:100%;}
+  .cc .img-card[data-status="done"] .gen-img{width:auto; height:auto; max-width:100%; max-height:420px; margin:0; border-radius:16px;}
+  .cc .img-corner-dl{position:absolute; top:8px; right:8px; width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:rgba(0,0,0,.55); color:#fff;}
+  .cc .img-desc{margin-top:10px; font-size:15px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text);}
   @media (max-width:600px){
-    .cc .img-msg > .av{display:none;}
-    .cc .img-msg > div{width:100%; min-width:0;}
-    .cc .img-msg .bubble{padding-left:0; padding-right:0;}
-    .cc .img-card[data-status="done"]{width:100%;}
-    .cc .img-card[data-status="done"] .gen-img{width:100%; height:auto;}
+    .cc .img-card[data-status="pending"]:not(.vid-card), .cc .img-card[data-status="done"]:not(.vid-card){width:min(85%, 320px);}
   }
 </style>
 </head>
@@ -4511,63 +4506,21 @@ document.addEventListener('click',function(e){
       }, { once: true });
       img.src = m.dataUrl;
       img.addEventListener('click', () => openImgLb(m));
-      card.appendChild(img);
+      const wrap = document.createElement('div');
+      wrap.className = 'img-wrap';
+      const dl = document.createElement('a');
+      dl.className = 'img-corner-dl';
+      dl.href = m.dataUrl;
+      dl.download = 'aviqo-image-' + Date.now() + (m.dataUrl.indexOf('data:image/png') === 0 ? '.png' : '.jpg');
+      dl.title = 'Download'; dl.setAttribute('aria-label', 'Download image');
+      dl.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12 M7 10l5 5 5-5 M4 21h16"/></svg>';
+      wrap.append(img, dl);
+      card.appendChild(wrap);
       const desc = document.createElement('div');
       desc.className = 'img-desc';
       desc.textContent = m.description || '';
       card.appendChild(desc);
 
-      const bar = document.createElement('div');
-      bar.className = 'img-bar';
-      const icon = (d) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-      function add(label, path, onClick){
-        const b = document.createElement('button');
-        b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
-        b.innerHTML = icon(path);
-        b.addEventListener('click', () => onClick(b));
-        bar.appendChild(b);
-        return b;
-      }
-      const flash = (b, text) => { b.title = text; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 1200); };
-      const ext = m.dataUrl.indexOf('data:image/png') === 0 ? 'png' : 'jpg';
-      const toBlob = () => fetch(m.dataUrl).then(r => r.blob());
-      function download(){
-        const a = document.createElement('a');
-        a.href = m.dataUrl; a.download = 'aviqo-image-' + Date.now() + '.' + ext;
-        document.body.appendChild(a); a.click(); a.remove();
-      }
-      add('Copy image', 'M9 9h11v11H9z M5 15H4V4h11v1', (b) => {
-        // Browsers accept only PNG on the clipboard.
-        const png = new Promise((resolve) => {
-          const c = document.createElement('canvas');
-          c.width = img.naturalWidth; c.height = img.naturalHeight;
-          c.getContext('2d').drawImage(img, 0, 0);
-          c.toBlob(resolve, 'image/png');
-        });
-        try{
-          navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(() => flash(b, 'Copied'), download);
-        }catch(e){ download(); }
-      });
-      let like, dislike;
-      like = add('Good image', 'M7 11v10H3V11z M7 11l5-8a2 2 0 0 1 3 2l-1 4h5a2 2 0 0 1 2 2.4l-1.6 8A2 2 0 0 1 17.4 21H7', (b) => { b.classList.toggle('on'); dislike.classList.remove('on'); });
-      dislike = add('Bad image', 'M17 13V3h4v10z M17 13l-5 8a2 2 0 0 1-3-2l1-4H5a2 2 0 0 1-2-2.4l1.6-8A2 2 0 0 1 6.6 3H17', (b) => { b.classList.toggle('on'); like.classList.remove('on'); });
-      if (window.speechSynthesis && m.description){
-        add('Read aloud', 'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12', () => {
-          if (speechSynthesis.speaking){ speechSynthesis.cancel(); return; }
-          speechSynthesis.speak(new SpeechSynthesisUtterance(m.description));
-        });
-      }
-      add('Share', 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M8.6 13.5l6.8 4 M15.4 6.5l-6.8 4', () => {
-        toBlob().then((blob) => {
-          const file = new File([blob], 'aviqo-image.' + ext, { type: blob.type });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text: m.description || '' });
-          download();
-        }).catch(() => {});
-      });
-      add('Download', 'M12 3v12 M7 10l5 5 5-5 M4 21h16', download);
-      add('Regenerate', 'M20 11a8 8 0 1 0-2.3 6 M20 4v7h-7', () => runImage(m.prompt, { aspect: m.aspect, resolution: m.resolution, design: m.design }));
-      add('Edit prompt', 'M4 20h4L19 9l-4-4L4 16z', () => { input.value = m.prompt; autoGrow(); input.focus(); });
-      card.appendChild(bar);
       return;
     }
 
