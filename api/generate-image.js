@@ -268,27 +268,42 @@ function designPrompt(prompt) {
 }
 
 // ---- Exact text: the model paints only the background, the browser writes the words on top ----
+// Festivals that get a ready, correctly spelled headline even without the word "happy".
+const FESTIVALS = [
+  [/new\s*year|naya\s+saal/i, 'Happy New Year', 'May the new year bring you joy, good health and success!'],
+  [/independence\s+day|15\s*(?:th\s+)?august|swatantrata\s+diwas/i, 'Happy Independence Day', 'Saluting the spirit of our nation. Jai Hind!'],
+  [/republic\s+day|26\s*(?:th\s+)?january|gantantra\s+diwas/i, 'Happy Republic Day', 'Proud of our Constitution. Jai Hind!'],
+  [/diwali|deepavali/i, 'Happy Diwali', 'May your home be filled with light and happiness!'],
+  [/\bholi\b/i, 'Happy Holi', 'May your life be full of colours and joy!'],
+  [/\beid\b/i, 'Eid Mubarak', 'Peace and happiness to you and your family!'],
+  [/christmas/i, 'Merry Christmas', 'Wishing you peace, love and joy!'],
+  [/birthday|janamdin/i, 'Happy Birthday', 'Wishing you a wonderful year ahead!']
+];
+// Only posters, cards and wishes get words on them. "a diwali lamp photo" stays a plain photo.
+const NEEDS_WORDS = /\b(wish|wishes|greeting|happy|post|poster|banner|flyer|thumbnail|invitation|card)\b/i;
+
 function overlayFor(prompt) {
-  const headline = headlineFor(prompt);
-  if (headline) {
-    const line = /new year/i.test(headline) ? 'May the new year bring you joy, good health and success!' : 'Wishing you and your family joy and happiness!';
-    return { headline, line };
-  }
+  if (!NEEDS_WORDS.test(prompt)) return null;
   const q = extractQuotedTexts(prompt);
-  return q.length && DESIGN_WORDS.test(prompt) ? { headline: q[0], line: q.slice(1).join(' ') } : null;
+  if (q.length) return { headline: q[0], line: q.slice(1).join(' ') };
+  const f = FESTIVALS.find((x) => x[0].test(prompt));
+  if (!f) return null;
+  let headline = f[1];
+  const year = /\b20\d\d\b/.exec(prompt);
+  if (year && headline === 'Happy New Year') headline += ' ' + year[0];
+  return { headline, line: f[2] };
 }
 
-function backgroundPrompt(prompt, o) {
-  const scenes = [
-    [/new year/i, 'colorful fireworks over a glowing city skyline at night, deep navy blue sky, golden bokeh'],
-    [/diwali/i, 'glowing clay diyas and marigold flowers, warm golden bokeh, deep maroon night'],
-    [/holi/i, 'vibrant clouds of colored powder, joyful festive colors'],
-    [/birthday/i, 'balloons, confetti and soft party lights on a deep purple backdrop']
-  ];
-  const found = scenes.find((s) => s[0].test(o.headline));
-  const scene = found ? found[1] : prompt.replace(/["\u201c\u201d\u2018\u2019'][^"\u201c\u201d\u2018\u2019']*["\u201c\u201d\u2018\u2019']/g, ' ').replace(/\b(banao|bnao|poster|banner|card|post|images?|wishes|generate|create|make)\b/gi, ' ').replace(/\s+/g, ' ').trim();
-  return 'Cinematic, richly detailed festive background illustration: ' + (scene || 'elegant celebration lights') +
-    '. Calm darker open space in the middle. Absolutely no text, no letters, no numbers, no watermark.';
+// The user's own scene description is kept; only command words and words that ask for text are removed.
+function backgroundPrompt(prompt) {
+  const scene = prompt
+    .replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ')
+    .replace(/\bspace for (a |the )?(greeting|text|title|message)\b/gi, ' ')
+    .replace(/\bhappy\s+(new\s+year|diwali|holi|birthday|independence\s+day|republic\s+day)\b/gi, '$1')
+    .replace(/\b(generate|create|make|banao|bnao|bana do|an image of|poster|banner|card|post|images?|wishes|greeting)\b/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return ('Cinematic, richly detailed background illustration: ' + (scene || 'elegant celebration lights') +
+    '. Keep the lower third calm and uncluttered. Absolutely no text, no letters, no numbers, no watermark.').slice(0, 1100);
 }
 
 function buildPrompt(prompt) {
@@ -422,6 +437,35 @@ async function callPollinations(key, prompt, size, deadline, model = MODEL, time
   return { ok: false, status: lastError.status, message: lastError.message };
 }
 
+// A short friendly description shown under the picture. It costs no credits; on any problem it returns null.
+async function describeImage(prompt, overlay, ms) {
+  const key = (process.env.GROQ_API_KEY || '').trim();
+  if (!key || ms < 2000) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.min(ms, 6000));
+  try {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-20b', reasoning_effort: 'low', max_tokens: 600, temperature: 0.7,
+        messages: [
+          { role: 'system', content: 'A picture was just made for the user. Write the caption shown under it: a short title line with one or two emojis, then one or two warm sentences. For a wishes or festival post, write the wish itself. Otherwise say what was asked for; you cannot see the picture, so never claim details that are not in the request. Plain text, under 60 words, same language as the request (Hinglish stays in Roman script).' },
+          { role: 'user', content: prompt + (overlay ? '\nHeadline on the picture: ' + overlay.headline : '') }
+        ]
+      })
+    });
+    const d = await r.json();
+    const text = r.ok && d.choices && d.choices[0] && d.choices[0].message.content;
+    return text ? String(text).trim().slice(0, 500) : null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ---- Request handling. `state` records a charge so it can be refunded on any failure. ----
 async function handleImage(req, res, state) {
   setCors(req, res);
@@ -506,7 +550,9 @@ async function handleImage(req, res, state) {
   const deadline = Date.now() + BUDGET_MS;
   // Only pages that can draw text send overlay:true, so other pages keep the old behaviour.
   const overlay = body.overlay === true ? overlayFor(prompt) : null;
-  const design = !overlay && isDesign(prompt);
+  // A poster with no known words gets a clean picture instead of made-up, misspelled lettering.
+  const cleanOnly = body.overlay === true && !overlay && NEEDS_WORDS.test(prompt);
+  const design = !overlay && !cleanOnly && isDesign(prompt);
   let usedModel = MODEL;
   let result = null;
   let fellBack = false;
@@ -522,7 +568,7 @@ async function handleImage(req, res, state) {
     }
   }
   if (!design || (!result.ok && deadline - Date.now() > 8000)) {
-    const finalPrompt = overlay ? backgroundPrompt(prompt, overlay) : buildPrompt(prompt);
+    const finalPrompt = overlay || cleanOnly ? backgroundPrompt(prompt) : buildPrompt(prompt);
     usedModel = MODEL;
     result = await callPollinations(key, finalPrompt, size, deadline);
     // If the model rejects or fails with a requested size, retry once with its default size. The response says so.
@@ -558,8 +604,11 @@ async function handleImage(req, res, state) {
   const fromProvider = compressed && compressed.srcW ? { w: compressed.srcW, h: compressed.srcH } : providerSize;
 
   const sizeApplied = !!sizeSent && !fellBack && !!fromProvider && fromProvider.w === size[0] && fromProvider.h === size[1];
+  const description = await describeImage(prompt, overlay, deadline - Date.now());
+
   return res.status(200).json({
     image: finalImage,
+    description,
     overlay,
     model: usedModel,
     counted,
