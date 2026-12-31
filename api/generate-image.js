@@ -39,7 +39,10 @@ export const config = { maxDuration: 60 };
 const MODEL = (process.env.POLLINATIONS_MODEL || '').trim() || 'black-forest-labs/flux.1-schnell';
 const MAX_PROMPT = 500;
 const TIMEOUT_MS = 30000;   // one provider attempt
-const BUDGET_MS = 50000;    // whole request, leaves room under maxDuration
+const BUDGET_MS = 55000;    // whole request, leaves room under maxDuration
+const DESIGN_TIMEOUT_MS = 50000;   // text-capable models are slower
+// Models that can spell. Used for posters, wishes and banners; MODEL is the fallback.
+const TEXT_MODELS = (process.env.POLLINATIONS_TEXT_MODEL || 'gptimage-large,gptimage').split(',').map((m) => m.trim()).filter(Boolean);
 const IMAGE_COST = 2;
 const DAILY_IMAGE_LIMIT = 5;
 const FREE_CREDITS = 10;
@@ -230,6 +233,40 @@ function extractQuotedTexts(prompt) {
 
 const TEXT_HEAVY = /\b(poster|banner|logo|sign|signboard|billboard|board|card|flyer|cover|thumbnail|label|badge|sticker|menu|brochure|invitation|title|heading|headline|slogan|tagline|caption|text|written|writing|quote|lettering|typography|name|likha|likhe|likhna)\b/i;
 
+// ---- Designed posts (wishes, posters, banners), in the style of a finished social media graphic ----
+const DESIGN_WORDS = /\b(wish|wishes|greeting|happy|new year|diwali|holi|eid|christmas|birthday|anniversary|festival|post|poster|banner|flyer|thumbnail|invitation|card)\b/i;
+
+function isDesign(prompt) {
+  return DESIGN_WORDS.test(prompt) || extractQuotedTexts(prompt).length > 0;
+}
+
+// "Happy new year 2027 wishes post images banao" -> "Happy New Year 2027"
+function headlineFor(prompt) {
+  const m = /\bhappy\s+(new\s+year|diwali|holi|birthday|anniversary|independence\s+day|republic\s+day|lohri|dussehra|janmashtami|raksha\s+bandhan)(\s+20\d\d)?/i.exec(prompt);
+  if (!m) return null;
+  const year = m[2] || (/new\s+year/i.test(m[1]) ? (/\b20\d\d\b/.exec(prompt) || [''])[0] : '');
+  return ('Happy ' + m[1] + ' ' + year).replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+}
+
+function designPrompt(prompt) {
+  const quoted = extractQuotedTexts(prompt);
+  const headline = quoted.length ? null : headlineFor(prompt);
+  // Command words must never end up printed on the picture.
+  const idea = prompt.replace(/\b(banao|bnao|bana\s+do|bana\s+dai|bna\s+do|banado|generate|create|make)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  let text;
+  if (quoted.length) {
+    text = ' Print exactly these words, spelled letter for letter: ' + quoted.map((t) => '"' + t + '"').join(' and ') + '. No other words.';
+  } else if (headline) {
+    text = ' Large headline, spelled exactly: "' + headline + '". Below it one smaller line, spelled exactly: "Wishing you joy, health and success!". No other words.';
+  } else {
+    text = ' Use one short, correctly spelled headline that matches the topic, and at most one short line below it. No gibberish.';
+  }
+  return ('Premium, ready to share social media graphic about: ' + idea + '.' + text +
+    ' Professional poster design: rich cinematic background that fits the occasion, deep colors with glowing gold accents, depth and soft light,' +
+    ' elegant script and bold 3D typography, clear hierarchy, headline as the hero, balanced composition with safe margins so no text is cut off or overlapping.' +
+    ' Sharp, high detail. No watermark, no logo unless asked.').slice(0, 1400);
+}
+
 function buildPrompt(prompt) {
   const texts = extractQuotedTexts(prompt);
   const hasNonLatin = texts.some((t) => /[^\u0000-\u024f\u2000-\u206f]/.test(t));
@@ -268,7 +305,7 @@ function pngSize(dataUrl) {
 // sends to the browser is far smaller than the provider's PNG.
 // Returns { image, w, h } on success, or null if "sharp" is unavailable or decoding fails -
 // the caller then falls back to sending the original PNG so nothing breaks.
-async function compressImage(dataUrl) {
+async function compressImage(dataUrl, maxSide = MAX_SIDE, quality = JPEG_QUALITY) {
   const m = /^data:image\/(?:png|jpeg|webp);base64,(.+)$/.exec(String(dataUrl || ''));
   if (!m) return null;
   let sharp;
@@ -284,9 +321,9 @@ async function compressImage(dataUrl) {
     // Scale down only (never up) so the longest side is at most MAX_SIDE, then save as a small JPEG.
     const { data, info } = await sharp(input)
       .rotate()
-      .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true, kernel: 'lanczos3' })
+      .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true, kernel: 'lanczos3' })
       .flatten({ background: '#ffffff' })
-      .jpeg({ quality: JPEG_QUALITY, mozjpeg: true, chromaSubsampling: '4:2:0' })
+      .jpeg({ quality, mozjpeg: true, chromaSubsampling: quality >= 88 ? '4:4:4' : '4:2:0' })
       .toBuffer({ resolveWithObject: true });
     return {
       image: 'data:image/jpeg;base64,' + data.toString('base64'),
@@ -319,10 +356,10 @@ function capabilities() {
 }
 
 // ---- Pollinations call. Retries once on 429/5xx/network errors, never past the request budget. ----
-async function callPollinations(key, prompt, size, deadline) {
+async function callPollinations(key, prompt, size, deadline, model = MODEL, timeoutMs = TIMEOUT_MS) {
   // A random seed gives a new image each time (the default seed is fixed).
   const seed = Math.floor(Math.random() * 2147483647);
-  const params = new URLSearchParams({ model: MODEL, seed: String(seed) });
+  const params = new URLSearchParams({ model, seed: String(seed) });
   if (size) { params.set('width', String(size[0])); params.set('height', String(size[1])); }
   const url = 'https://gen.pollinations.ai/image/' + encodeURIComponent(prompt) + '?' + params;
   const scrub = (text) => String(text || '').split(key).join('[hidden]');
@@ -335,7 +372,7 @@ async function callPollinations(key, prompt, size, deadline) {
       break;
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.min(TIMEOUT_MS, left));
+    const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, left));
     try {
       const r = await fetch(url, { headers: { 'Authorization': 'Bearer ' + key }, signal: controller.signal });
       const type = (r.headers.get('content-type') || '').split(';')[0];
@@ -443,19 +480,37 @@ async function handleImage(req, res, state) {
 
   // ---- Generate ----
   const deadline = Date.now() + BUDGET_MS;
-  const finalPrompt = buildPrompt(prompt);
-  let result = await callPollinations(key, finalPrompt, size, deadline);
+  const design = isDesign(prompt);
+  let usedModel = MODEL;
+  let result = null;
   let fellBack = false;
-  // If the model rejects or fails with a requested size, retry once with its default size. The response says so.
-  if (!result.ok && size && result.status === 400) {
-    result = await callPollinations(key, finalPrompt, null, deadline);
-    fellBack = true;
+  let sizeSent = size;
+  if (design) {
+    const styled = designPrompt(prompt);
+    for (const model of TEXT_MODELS) {
+      usedModel = model;
+      result = await callPollinations(key, styled, size, deadline, model, DESIGN_TIMEOUT_MS);
+      // Try the next model only if this one refused the request or is not available to this key.
+      if (result.ok || ![400, 402, 403, 404].includes(result.status)) break;
+      console.error('Text model not usable', model, result.status, result.message);
+    }
+  }
+  if (!design || (!result.ok && deadline - Date.now() > 8000)) {
+    const finalPrompt = buildPrompt(prompt);
+    usedModel = MODEL;
+    result = await callPollinations(key, finalPrompt, size, deadline);
+    // If the model rejects or fails with a requested size, retry once with its default size. The response says so.
+    if (!result.ok && size && result.status === 400) {
+      result = await callPollinations(key, finalPrompt, null, deadline);
+      fellBack = true;
+      sizeSent = null;
+    }
   }
 
   if (!result.ok) {
     if (state.charged) { await refundCredits(state.key, IMAGE_COST); state.charged = false; }
     // The provider error is logged in full (key already removed) so it can be read in Vercel logs.
-    console.error('Image provider failed', JSON.stringify({ providerStatus: result.status, message: result.message, model: MODEL, sizeRequested: !!size, fellBack, promptChars: prompt.length }));
+    console.error('Image provider failed', JSON.stringify({ providerStatus: result.status, message: result.message, model: usedModel, sizeRequested: !!size, fellBack, promptChars: prompt.length }));
     const status = result.status === 429 ? 429 : (result.status === 504 ? 504 : 502);
     const code = result.status === 429 ? 'rate_limited' : (result.status === 504 ? 'timeout' : 'provider_error');
     return res.status(status).json({ error: result.message, code, providerStatus: result.status, credited: false });
@@ -471,15 +526,15 @@ async function handleImage(req, res, state) {
 
   // Shrink the file for the browser (same pixel size, much smaller bytes). Falls back to the
   // original PNG if "sharp" is not installed or compression fails for any reason.
-  const compressed = await compressImage(result.image);
+  const compressed = await compressImage(result.image, design ? 1024 : MAX_SIDE, design ? Math.max(JPEG_QUALITY, 90) : JPEG_QUALITY);
   const finalImage = compressed ? compressed.image : result.image;
   const actual = compressed ? { w: compressed.w, h: compressed.h } : providerSize;
   const fromProvider = compressed && compressed.srcW ? { w: compressed.srcW, h: compressed.srcH } : providerSize;
 
-  const sizeApplied = !!size && !fellBack && !!fromProvider && fromProvider.w === size[0] && fromProvider.h === size[1];
+  const sizeApplied = !!sizeSent && !fellBack && !!fromProvider && fromProvider.w === size[0] && fromProvider.h === size[1];
   return res.status(200).json({
     image: finalImage,
-    model: MODEL,
+    model: usedModel,
     counted,
     credits: creditsLeft,
     aspect,
