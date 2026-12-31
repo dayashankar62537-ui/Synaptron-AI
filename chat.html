@@ -6471,7 +6471,7 @@ document.addEventListener('click',function(e){
   function buildPlugins(){
     var box = document.getElementById('ccSubPlugins');
     function draw(on){
-      box.innerHTML = CONNS.map(function(c){ return '<button class="cc-menu-item" type="button" role="menuitem" data-act="plugins">' + connLogo(c[0]) + '<span>' + c[1] + '</span><span class="cc-st">' + (on[c[0]] ? 'Connected' : 'Connect') + '</span></button>'; }).join('') +
+      box.innerHTML = CONNS.map(function(c){ return '<button class="cc-menu-item" type="button" role="menuitem" data-act="plugins">' + connLogo(c[0]) + '<span>' + c[1] + '</span><span class="cc-st">' + (/^g(drive|mail|docs|cal)$/.test(c[0]) ? 'Coming soon' : on[c[0]] ? 'Connected' : 'Connect') + '</span></button>'; }).join('') +
         '<div class="cc-menu-sep"></div><button class="cc-menu-item" type="button" role="menuitem" data-act="plugins"><span>Manage plugins</span></button>';
     }
     draw({});
@@ -7233,10 +7233,10 @@ document.addEventListener('click',function(e){
   var tab='all';
   var PL=[
     {id:'github',name:'GitHub',type:'connector',desc:'Read your repos, files and issues',by:'By GitHub',c:'#24292f',l:'G'},
-    {id:'gdrive',name:'Google Drive',type:'connector',desc:'Search and read your files',by:'By Google',c:'#1a73e8',l:'D'},
-    {id:'gmail',name:'Gmail',type:'connector',desc:'Search, read and send emails',by:'By Google',c:'#d93025',l:'M'},
-    {id:'gdocs',name:'Google Docs',type:'connector',desc:'Read and summarize your docs',by:'By Google',c:'#4285f4',l:'D'},
-    {id:'gcal',name:'Google Calendar',type:'connector',desc:'See your upcoming events and meetings',by:'By Google',c:'#1a73e8',l:'C'},
+    {id:'gdrive',soon:true,name:'Google Drive',type:'connector',desc:'Search and read your files',by:'By Google',c:'#1a73e8',l:'D'},
+    {id:'gmail',soon:true,name:'Gmail',type:'connector',desc:'Search, read and send emails',by:'By Google',c:'#d93025',l:'M'},
+    {id:'gdocs',soon:true,name:'Google Docs',type:'connector',desc:'Read and summarize your docs',by:'By Google',c:'#4285f4',l:'D'},
+    {id:'gcal',soon:true,name:'Google Calendar',type:'connector',desc:'See your upcoming events and meetings',by:'By Google',c:'#1a73e8',l:'C'},
     {id:'notion',name:'Notion',type:'connector',desc:'Search and read your Notion pages',by:'By Notion',c:'#111',l:'N'},
     {id:'atlassian',name:'Atlassian',type:'connector',desc:'Jira and Confluence',by:'By Atlassian',c:'#0052cc',l:'A'},
     {id:'figma',name:'Figma',type:'connector',desc:'Designs to code',by:'By Figma',c:'#a259ff',l:'F'}
@@ -7254,13 +7254,13 @@ document.addEventListener('click',function(e){
   }
   function row(p){
     var on=!!S.connected[p.id];
-    var btn=p.soon?'<span style="font-size:12px;color:var(--text-3,#999);padding:0 6px">Soon</span>':'<button class="cc-pl-add'+(on?' on':'')+'" data-id="'+p.id+'" title="'+(on?'Disconnect':'Connect')+'" aria-label="'+(on?'Disconnect ':'Connect ')+p.name+'">'+(on?'&#10003;':'+')+'</button>';
+    var btn=p.soon?'<span style="font-size:12px;color:var(--text-3,#999);padding:0 6px">Coming soon</span>':'<button class="cc-pl-add'+(on?' on':'')+'" data-id="'+p.id+'" title="'+(on?'Disconnect':'Connect')+'" aria-label="'+(on?'Disconnect ':'Connect ')+p.name+'">'+(on?'&#10003;':'+')+'</button>';
     return '<div class="cc-pl-row"><div class="cc-pl-ico" style="background:#fff;border:1px solid rgba(0,0,0,.12)">'+logo(p.id,24)+'</div><div class="info"><h3>'+p.name+CHECK+'</h3><p>'+p.desc+'</p><small>Connector · '+p.by+'</small></div>'+btn+'</div>';
   }
   function render(){
     var q=document.getElementById('ccPlSearch').value.trim().toLowerCase();
     var a=PL.filter(function(p){ return (tab==='all'||p.type===tab) && (!q||(p.name+' '+p.desc).toLowerCase().indexOf(q)>-1); });
-    var mine=a.filter(function(p){return S.connected[p.id];}), rest=a.filter(function(p){return !S.connected[p.id];});
+    var mine=a.filter(function(p){return S.connected[p.id]&&!p.soon;}), rest=a.filter(function(p){return !S.connected[p.id]||p.soon;});
     var m=S.msg?'<div class="cc-pj-empty" style="margin:0 0 14px;padding:10px 14px;text-align:left">'+S.msg+'</div>':'';
     if(!a.length){ list.innerHTML=m+'<div class="cc-pj-empty">'+(tab==='skill'?'Skills are coming soon.':'No plugins found.')+'</div>'; return; }
     list.innerHTML=m+(mine.length?'<div class="cc-pl-sec">Connected</div>'+mine.map(row).join(''):'')+
