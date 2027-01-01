@@ -2636,7 +2636,7 @@ document.addEventListener('click',function(e){
         </div>
 
         <div class="chat-input-row">
-          <input type="file" id="attachInput" accept="image/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.mp4,.mov,.webm,.m4v,.mkv,.txt,.csv,.md,.json,.pdf,.docx,.xlsx,.py,.js,.ts,.jsx,.tsx,.html,.css,.xml,.yaml,.yml,.log,.sql,.java,.c,.cpp,.cs,.go,.rs,.php,.rb,.sh,.tsv,text/*,application/json,application/pdf" multiple style="display:none;">
+          <input type="file" id="attachInput" multiple accept="image/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.mp4,.mov,.webm,.m4v,.mkv,.txt,.csv,.md,.json,.pdf,.docx,.xlsx,.py,.js,.ts,.jsx,.tsx,.html,.css,.xml,.yaml,.yml,.log,.sql,.java,.c,.cpp,.cs,.go,.rs,.php,.rb,.sh,.tsv,text/*,application/json,application/pdf" multiple style="display:none;">
           <div class="cc-plus">
             <button class="chat-attach" id="chatAttachBtn" type="button" title="Add" aria-label="Add" aria-haspopup="menu" aria-expanded="false">
               <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -3135,7 +3135,53 @@ document.addEventListener('click',function(e){
   const TEXT_EXT = /\.(txt|csv|tsv|md|json|py|js|ts|jsx|tsx|html|htm|css|xml|ya?ml|log|sql|java|c|h|cpp|cs|go|rs|php|rb|sh|ini|toml|env)$/i;
   const IMG_EXT = /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i;
   const VID_EXT = /\.(mp4|mov|webm|m4v|mkv|avi|3gp|ogv)$/i;
+  // Several text / document files can be attached together. They are sent to the server as one file.
+  const MAX_DOCS = 5;
+  let pendingDocs = []; // { name, text }
+  function buildPendingFile(){
+    if(!pendingDocs.length) return null;
+    if(pendingDocs.length === 1) return { name: pendingDocs[0].name, text: pendingDocs[0].text };
+    // only the first 40,000 characters are used, so every file gets an equal share
+    const share = Math.floor(40000 / pendingDocs.length) - 200;
+    return {
+      name: pendingDocs.map(function(d){ return d.name; }).join(', ').slice(0, 120),
+      text: pendingDocs.map(function(d){ return '===== FILE: ' + d.name + ' =====\n' + d.text.slice(0, share); }).join('\n\n')
+    };
+  }
+  function renderDocs(){
+    let list = document.getElementById('attachMulti');
+    if(!list){ list = document.createElement('div'); list.id = 'attachMulti'; attachPreview.appendChild(list); }
+    list.textContent = '';
+    const multi = pendingDocs.length > 1;
+    attachPreview.classList.toggle('is-multi', multi);
+    if(!pendingDocs.length) return;
+    pendingFile = buildPendingFile();
+    attachThumb.style.display = 'none';
+    attachExt.hidden = multi;
+    attachExt.textContent = (pendingDocs[0].name.split('.').pop() || 'file').toUpperCase();
+    attachName.textContent = pendingDocs.map(function(d){ return d.name; }).join(', ');
+    attachPreview.style.display = 'flex';
+    attachBtn.classList.add('has-file');
+    if(!multi) return;
+    pendingDocs.forEach(function(d, i){
+      const chip = document.createElement('span'); chip.className = 'att-doc'; chip.title = d.name;
+      const label = document.createElement('span'); label.textContent = d.name;
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Remove ' + d.name);
+      x.addEventListener('click', function(e){ e.stopPropagation(); pendingDocs.splice(i, 1); renderDocs(); });
+      chip.appendChild(label); chip.appendChild(x); list.appendChild(chip);
+    });
+  }
+  function addDoc(name, text){
+    pendingImage = null;
+    const at = pendingDocs.findIndex(function(d){ return d.name === name; });
+    if(at > -1) pendingDocs[at] = { name: name, text: text };
+    else if(pendingDocs.length >= MAX_DOCS) alert('You can attach up to ' + MAX_DOCS + ' files at a time.');
+    else pendingDocs.push({ name: name, text: text });
+    renderDocs();
+  }
   function clearAttachment(){
+    pendingDocs = [];
+    renderDocs();
     pendingImage = null;
     pendingFile = null;
     attachInput.value = '';
@@ -3148,6 +3194,7 @@ document.addEventListener('click',function(e){
   // One entry point for the + menu and drag-and-drop.
   function takeFile(file){
     if(!file) return;
+    if(pendingDocs.length) setTimeout(renderDocs, 0);   // restores the chips if this file is refused
     window.__aviqoPicked = file;   // the Library keeps a copy of what was sent
     const isVid = /^video\//.test(file.type) || VID_EXT.test(file.name);
     const isImg = !isVid && (/^image\//.test(file.type) || IMG_EXT.test(file.name));
@@ -3169,14 +3216,11 @@ document.addEventListener('click',function(e){
       attachBtn.classList.add('has-file');
       file.arrayBuffer().then(function(buf){ return extractDocument(file.name, buf); }).then(function(text){
         if(!text || !text.trim()) throw new Error('No readable text was found in this file. Scanned PDFs need OCR, which is not supported yet.');
-        pendingImage = null;
-        pendingFile = { name: file.name, text: text };
-        attachThumb.style.display = 'none';
-        attachName.textContent = file.name + (text.length > 8000 ? ' (the first 8,000 characters will be used)' : '');
+        addDoc(file.name, text);
         if(currentMode === 'quick') setMode('file');
       }).catch(function(err){
         alert((err && err.message) || 'Could not read that file.');
-        clearAttachment();
+        if(pendingDocs.length) renderDocs(); else clearAttachment();
       }).finally(function(){ attachInput.value = ''; });
       return;
     }
@@ -3192,12 +3236,7 @@ document.addEventListener('click',function(e){
       textReader.onload = () => {
         const text = String(textReader.result || '');
         if(!text.trim()){ alert('That file looks empty.'); attachInput.value = ''; return; }
-        pendingImage = null;
-        pendingFile = { name: file.name, text };
-        attachThumb.style.display = 'none';
-        attachName.textContent = file.name + (text.length > 40000 ? ' (the first 40,000 characters will be used)' : '');
-        attachPreview.style.display = 'flex';
-        attachBtn.classList.add('has-file');
+        addDoc(file.name, text);
         if(currentMode === 'quick') setMode('file');
       };
       textReader.onerror = () => { alert('Could not read that file.'); attachInput.value = ''; };
@@ -3213,6 +3252,7 @@ document.addEventListener('click',function(e){
       attachPreview.style.display = 'flex';
       attachBtn.classList.add('has-file');
       videoToSheet(file).then(function(out){
+        pendingDocs = []; renderDocs();
         pendingFile = null;
         pendingImage = { mimeType: 'image/jpeg', data: out.dataUrl.split(',')[1], dataUrl: out.dataUrl, name: file.name, isVideo: true, frames: out.frames, duration: out.duration };
         attachThumb.style.display = '';
@@ -3242,6 +3282,7 @@ document.addEventListener('click',function(e){
     attachPreview.style.display = 'flex';
     attachBtn.classList.add('has-file');
     prepareImage(file).then(function(out){
+      pendingDocs = []; renderDocs();
       pendingFile = null;
       pendingImage = { mimeType: out.mimeType, data: out.dataUrl.split(',')[1], dataUrl: out.dataUrl, name: file.name };
       attachThumb.style.display = '';
@@ -3314,10 +3355,17 @@ document.addEventListener('click',function(e){
       });
     });
   }
+  // Documents and code files can go together; an image or video is still one at a time.
+  function takeFiles(list){
+    const files = Array.prototype.slice.call(list);
+    const media = files.filter(function(f){ return /^(image|video)\//.test(f.type) || IMG_EXT.test(f.name) || VID_EXT.test(f.name); });
+    if(media.length && files.length > 1){ alert('Please add one photo or video at a time. The first one will be used.'); takeFile(media[0]); return; }
+    if(files.length > MAX_DOCS) alert('You can attach up to ' + MAX_DOCS + ' files at a time.');
+    files.slice(0, MAX_DOCS).forEach(takeFile);
+  }
   attachInput.addEventListener('change', ()=>{
     const fl = attachInput.files ? Array.prototype.slice.call(attachInput.files) : [];
-    if(fl.length > 1) alert('Please add one file at a time. The first file will be used.');
-    takeFile(fl[0]);
+    takeFiles(fl);
   });
   // Paste: screenshots, copied images and copied files go straight into the attachment slot; plain text pastes normally.
   document.addEventListener('paste', function(e){
@@ -3355,8 +3403,7 @@ document.addEventListener('click',function(e){
       if(!canDrop()) return;
       e.preventDefault();
       const files = e.dataTransfer.files;
-      if(files.length > 1) alert('Please drop one file at a time.');
-      else takeFile(files[0]);
+      takeFiles(files);
     });
     // stop the browser from opening a file dropped outside the chat area
     window.addEventListener('dragover', e => { if(hasFiles(e)) e.preventDefault(); });
@@ -7803,6 +7850,16 @@ window.aviqoHomeOn=function(){
 
 <!-- attachment chatbox ke andar -->
 <style>
+.cc #attachMulti{display:none;}
+.cc .chat-input-row #attachPreview.is-multi{width:auto; height:auto; max-width:100%; border:0; background:none; justify-self:stretch;}
+.cc #attachPreview.is-multi > :not(#attachMulti){display:none;}
+.cc #attachPreview.is-multi #attachMulti{display:flex; flex-wrap:wrap; gap:8px;}
+.cc #attachPreview.is-multi{justify-content:flex-start;}
+.cc #attachPreview.is-multi #attachMulti{width:100%;}
+.cc .cc-stage.is-empty .chat-input-row.ny.has-att{padding-top:26px;}
+.cc .att-doc{display:flex; align-items:center; gap:8px; max-width:220px; padding:8px 8px 8px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); font:600 12px 'JetBrains Mono',monospace;}
+.cc .att-doc span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.cc .att-doc button{flex:none; border:0; background:none; color:inherit; cursor:pointer; font-size:11px;}
 .cc .chat-input-row.has-att{grid-template-areas:"att att att att att" "ta ta ta ta ta" "plus . model voice send";}
 .cc .chat-input-row #attachPreview{grid-area:att; justify-self:start; position:relative; width:76px; height:76px; margin:0; padding:0; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); align-items:center; justify-content:center; max-width:none; box-shadow:none;}
 .cc #attachPreview #attachName{display:none;}
