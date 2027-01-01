@@ -8282,5 +8282,45 @@ html body #avInstall .x{top:4px; right:5px; width:24px; height:24px; font-size:1
 html body #avInstall .ios{margin-top:8px; padding:9px; font-size:11.5px;}
 @media (max-width:600px){ html body #avInstall{left:auto; right:12px;} }
 </style>
+<!-- Reply notification: shows a popup when the answer arrives while the user is on another tab -->
+<script>
+(function(){
+  if(!('Notification' in window)) return;
+  var title=document.title;
+  function ask(){ if(Notification.permission==='default') try{ Notification.requestPermission(); }catch(e){} }
+  // the browser only allows the permission question after a click or key press
+  document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('#chatSend')) ask(); },true);
+  document.addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey&&e.target.id==='chatInput') ask(); },true);
+  function notify(body){
+    if(!document.hidden) return;
+    document.title='\u{1F514} Jawab aa gaya';
+    if(Notification.permission!=='granted') return;
+    var opt={body:body, tag:'aviqo-reply', renotify:true};
+    try{
+      var n=new Notification('Aviqo AI',opt);
+      n.onclick=function(){ window.focus(); n.close(); };
+    }catch(e){   // Android Chrome only allows notifications through a service worker
+      if(navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function(r){ if(r) r.showNotification('Aviqo AI',opt); });
+    }
+  }
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) document.title=title; });
+  var f=window.fetch;
+  window.fetch=function(u,o){
+    var p=f.apply(this,arguments), url=String(u), b={};
+    if(o&&o.method==='POST'&&(url==='/api/chat'||url==='/api/generate-image')){
+      try{ b=JSON.parse(o.body); }catch(e){}
+      var chat=url==='/api/chat'&&!b.action&&'message' in b&&'history' in b;
+      if(chat||url==='/api/generate-image') p.then(function(res){
+        var type=res.headers.get('content-type')||'';
+        if(b.kind==='video'){ if(res.ok&&type.indexOf('video/')===0) notify('Aapki video ban gayi hai.'); return; }
+        if(!res.ok) return;
+        if(!chat){ notify('Aapki image ban gayi hai.'); return; }
+        res.clone().json().then(function(d){ if(d&&d.reply) notify(String(d.reply).replace(/[*#`>_]/g,'').slice(0,120)); }).catch(function(){});
+      }).catch(function(){});
+    }
+    return p;
+  };
+})();
+</script>
 </body>
 </html>
