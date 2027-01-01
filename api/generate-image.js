@@ -291,19 +291,39 @@ function overlayFor(prompt) {
   let headline = f[1];
   const year = /\b20\d\d\b/.exec(prompt);
   if (year && headline === 'Happy New Year') headline += ' ' + year[0];
-  return { headline, line: f[2] };
+  const from = senderFor(prompt);
+  return { headline, line: f[2] + (from ? ' \u2013 From ' + from : '') };
 }
 
-// The user's own scene description is kept; only command words and words that ask for text are removed.
-function backgroundPrompt(prompt) {
-  const scene = prompt
-    .replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ')
-    .replace(/\bspace for (a |the )?(greeting|text|title|message)\b/gi, ' ')
-    .replace(/\bhappy\s+(new\s+year|diwali|holi|birthday|independence\s+day|republic\s+day)\b/gi, '$1')
-    .replace(/\b(generate|create|make|banao|bnao|bana do|an image of|poster|banner|card|post|images?|wishes|greeting)\b/gi, ' ')
+// The image model prints any words, names or years it is given, so the background gets ONLY a
+// description of scenery. The user's own sentence is never passed on to it.
+const SCENES = [
+  [/new\s*year|naya\s+saal/i, 'colorful fireworks over a glowing city skyline at night, deep blue sky, golden bokeh'],
+  [/independence|15\s*(th\s+)?august|republic|26\s*(th\s+)?january/i, 'Indian tricolour flag waving over river ghats at sunrise, warm golden light'],
+  [/diwali|deepavali/i, 'glowing clay diyas, marigold flowers and rangoli, warm golden bokeh at night'],
+  [/\bholi\b/i, 'vibrant clouds of colored powder, joyful festive colors'],
+  [/birthday|janamdin/i, 'balloons, confetti, a cake with candles and soft party lights'],
+  [/christmas/i, 'decorated christmas tree, falling snow, warm window lights'],
+  [/\beid\b/i, 'crescent moon, hanging lanterns and a mosque silhouette at dusk']
+];
+
+async function backgroundPrompt(prompt) {
+  const found = SCENES.find((x) => x[0].test(prompt));
+  const fallback = found ? found[1] : 'soft glowing celebration lights on a rich dark gradient';
+  const asked = await askGroq(
+    'Turn the request into a short English description of background scenery for a painter. Describe only objects, places, colours and light. Never mention words, letters, numbers, years, names, brands, posters, cards, banners or signs. Reply with the description only, under 35 words.',
+    prompt, 5000);
+  const scene = (asked || fallback).replace(/["\u201c\u201d]/g, '').replace(/\d+/g, ' ')
+    .replace(/\b(poster|banner|card|sign|signboard|text|words?|letters?|lettering|greeting|title|logo)\b/gi, ' ')
     .replace(/\s+/g, ' ').trim();
-  return ('Cinematic, richly detailed background illustration: ' + (scene || 'elegant celebration lights') +
-    '. Keep the lower third calm and uncluttered. Absolutely no text, no letters, no numbers, no watermark.').slice(0, 1100);
+  return ('Cinematic, richly detailed painting of ' + (scene || fallback) +
+    '. Pure scenery, plain unmarked surfaces, calm uncluttered lower third.').slice(0, 700);
+}
+
+// "... Aviqo AI ki taraf se" -> "Aviqo AI"
+function senderFor(prompt) {
+  const m = /(?:\b(?:banao|bnao|poster|card|post|wishes|image|images)\b\s+)+(.{2,30}?)\s+ki\s+(?:taraf|tarf)\b/i.exec(prompt);
+  return m ? m[1].trim().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bAi\b/g, 'AI') : '';
 }
 
 function buildPrompt(prompt) {
@@ -437,8 +457,8 @@ async function callPollinations(key, prompt, size, deadline, model = MODEL, time
   return { ok: false, status: lastError.status, message: lastError.message };
 }
 
-// A short friendly description shown under the picture. It costs no credits; on any problem it returns null.
-async function describeImage(prompt, overlay, ms) {
+// Small text-model helper. It costs no credits; on any problem it returns null.
+async function askGroq(system, user, ms) {
   const key = (process.env.GROQ_API_KEY || '').trim();
   if (!key || ms < 2000) return null;
   const controller = new AbortController();
@@ -450,10 +470,7 @@ async function describeImage(prompt, overlay, ms) {
       signal: controller.signal,
       body: JSON.stringify({
         model: 'openai/gpt-oss-20b', reasoning_effort: 'low', max_tokens: 600, temperature: 0.7,
-        messages: [
-          { role: 'system', content: 'A picture was just made for the user. Write the caption shown under it: a short title line with one or two emojis, then one or two warm sentences. For a wishes or festival post, write the wish itself. Otherwise say what was asked for; you cannot see the picture, so never claim details that are not in the request. Plain text, under 60 words, same language as the request (Hinglish stays in Roman script).' },
-          { role: 'user', content: prompt + (overlay ? '\nHeadline on the picture: ' + overlay.headline : '') }
-        ]
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
       })
     });
     const d = await r.json();
@@ -464,6 +481,12 @@ async function describeImage(prompt, overlay, ms) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// The short caption shown under the picture.
+function describeImage(prompt, overlay, ms) {
+  return askGroq('A picture was just made for the user. Write the caption shown under it: a short title line with one or two emojis, then one or two warm sentences. For a wishes or festival post, write the wish itself. Otherwise say what was asked for; you cannot see the picture, so never claim details that are not in the request. Plain text, under 60 words, same language as the request (Hinglish stays in Roman script).',
+    prompt + (overlay ? '\nHeadline on the picture: ' + overlay.headline : ''), ms);
 }
 
 // ---- Request handling. `state` records a charge so it can be refunded on any failure. ----
@@ -568,7 +591,7 @@ async function handleImage(req, res, state) {
     }
   }
   if (!design || (!result.ok && deadline - Date.now() > 8000)) {
-    const finalPrompt = overlay || cleanOnly ? backgroundPrompt(prompt) : buildPrompt(prompt);
+    const finalPrompt = overlay || cleanOnly ? await backgroundPrompt(prompt) : buildPrompt(prompt);
     usedModel = MODEL;
     result = await callPollinations(key, finalPrompt, size, deadline);
     // If the model rejects or fails with a requested size, retry once with its default size. The response says so.
