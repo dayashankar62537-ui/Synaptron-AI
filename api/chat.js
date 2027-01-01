@@ -2604,7 +2604,7 @@ function loginEmail(req) {
   if (!secret || !m) return null;
   const ok = nodeCrypto.createHmac('sha256', secret).update(m[1]).digest('base64url');
   if (m[2].length !== ok.length || !nodeCrypto.timingSafeEqual(Buffer.from(m[2]), Buffer.from(ok))) return null;
-  try { const o = JSON.parse(Buffer.from(m[1], 'base64url').toString()); return o.exp > Date.now() ? o.e : null; } catch (e) { return null; }
+  try { const o = JSON.parse(Buffer.from(m[1], 'base64url').toString()); return o.exp > Date.now() ? String(o.e).toLowerCase() : null; } catch (e) { return null; }
 }
 
 async function getPlan(key, req) {
@@ -2698,7 +2698,8 @@ async function spendCredits(key, cost) {
 
 async function refundCredits(key, cost) {
   try {
-    await redisCmd(['INCRBYFLOAT', key, String(cost)]);
+    // Plan keys count credits USED, so a refund subtracts; free keys hold the balance, so it adds.
+    await redisCmd(['INCRBYFLOAT', key, String(key.startsWith('planused:') ? -cost : cost)]);
   } catch (e) {
     console.error('Credits refund failed', e && e.message);
   }
