@@ -7050,6 +7050,7 @@ document.addEventListener('click',function(e){
     });
   }
   var toastTimer = null;
+  window.ccToast = function(m){ ccToast(m); };   // also used by the website-builder script above
   function ccToast(message){
     var t = document.getElementById('ccToast');
     if(!t){
