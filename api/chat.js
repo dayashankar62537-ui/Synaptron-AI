@@ -2498,10 +2498,11 @@ Base your answer on this file, point to the section or row you used, and say pla
 
 // Remove citation markers that point to a source that does not exist
 function fixCitations(text, count) {
-  return String(text).split('```').map((part, i) => {
-    if (i % 2 === 1) return part; // leave code blocks alone
+  // Split on fenced blocks and inline code, so things like arr[0] are never removed.
+  return String(text).split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => {
+    if (i % 2 === 1) return part; // leave code alone
     return part.replace(/\s?\[(\d{1,2})\]/g, (m, n) => (Number(n) >= 1 && Number(n) <= count ? m : ''));
-  }).join('```');
+  }).join('');
 }
 
 // ---------------------------------------------------------------------
