@@ -2259,6 +2259,17 @@ body.dark-theme .lib-btn.primary{background:#fff;color:#111;border-color:#fff;}
   @media (max-width:600px){
     .cc .img-card[data-status="pending"]:not(.vid-card), .cc .img-card[data-status="done"]:not(.vid-card){width:min(85%, 320px);}
   }
+  .cc .img-card[data-status="pending"]:not(.vid-card){border:0; padding:0; background:none;}
+  .cc .img-making-title{width:fit-content; margin-bottom:10px; font-size:15px; background:linear-gradient(90deg,var(--muted) 35%,var(--text) 50%,var(--muted) 65%); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:imgShine 1.8s linear infinite;}
+  .cc .img-making{position:relative; overflow:hidden; width:100%; aspect-ratio:var(--ar, 1 / 1); max-height:420px; border-radius:18px; background:var(--surface-2);}
+  .cc .img-making::before{content:""; position:absolute; inset:-40%; background:radial-gradient(circle at 35% 35%,rgba(120,150,255,.45),transparent 35%),radial-gradient(circle at 70% 60%,rgba(220,130,255,.35),transparent 35%),radial-gradient(circle at 40% 75%,rgba(110,220,220,.35),transparent 30%); filter:blur(24px); animation:imgDrift 5s ease-in-out infinite alternate;}
+  .cc .img-making::after{content:""; position:absolute; inset:0; background-image:radial-gradient(rgba(128,128,128,.45) 1.3px,transparent 1.6px); background-size:14px 14px; animation:imgDots 2.4s ease-in-out infinite;}
+  .cc .img-card[data-status="done"]:not(.vid-card) .gen-img{animation:imgReveal 1.2s ease both;}
+  @keyframes imgShine{from{background-position:200% 0;} to{background-position:-200% 0;}}
+  @keyframes imgDrift{from{transform:translate(-12%,-8%) rotate(0deg);} to{transform:translate(12%,10%) rotate(40deg);}}
+  @keyframes imgDots{0%,100%{opacity:.35;} 50%{opacity:1;}}
+  @keyframes imgReveal{from{opacity:0; filter:blur(22px);} to{opacity:1; filter:blur(0);}}
+  @media (prefers-reduced-motion:reduce){.cc .img-making-title,.cc .img-making::before,.cc .img-making::after{animation:none;}}
 </style>
 </head>
 <body class="cc">
@@ -4480,7 +4491,8 @@ document.addEventListener('click',function(e){
     const prompt = document.createElement('p');
     prompt.className = 'img-prompt';
     prompt.textContent = m.prompt;
-    card.append(head, prompt);
+    const isImage = !card.classList.contains('vid-card');
+    if (!(isImage && m.status === 'pending')) card.append(head, prompt);
 
     const actions = document.createElement('div');
     actions.className = 'img-actions btns';
@@ -4489,8 +4501,14 @@ document.addEventListener('click',function(e){
       const sk = document.createElement('div');
       sk.className = 'img-skel';
       sk.style.setProperty('--ar', IMG_AR[m.aspect] || '1 / 1');
-      sk.textContent = 'Generating your image…';
-      card.appendChild(sk);
+      // ChatGPT-style loading: shimmering title above a soft, moving dotted canvas.
+      sk.className = 'img-making';
+      sk.setAttribute('aria-hidden', 'true');
+      const title = document.createElement('div');
+      title.className = 'img-making-title';
+      title.setAttribute('role', 'status');
+      title.textContent = 'Creating image…';
+      card.append(title, sk);
       return;
     }
 
