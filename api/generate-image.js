@@ -32,7 +32,7 @@
 // that is strong at text (for example gptimage; it costs more Pollen than flux.1-schnell).
 
 // Vercel default timeout is too short for an image model. Keep this above BUDGET_MS.
-import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
+import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const config = { maxDuration: 60 };
 
@@ -45,7 +45,9 @@ const DESIGN_TIMEOUT_MS = 50000;   // text-capable models are slower
 const TEXT_MODELS = (process.env.POLLINATIONS_TEXT_MODEL || 'gptimage-large,gptimage').split(',').map((m) => m.trim()).filter(Boolean);
 const IMAGE_COST = 2;
 const DAILY_IMAGE_LIMIT = 5;
-const FREE_CREDITS = 10;
+// Same free balance and reset window as api/chat.js (both share one balance per user).
+const FREE_CREDITS = Math.max(1, Number(String(process.env.FREE_CREDITS || '').replace(/["'\s]/g, '')) || 10);
+const FREE_WINDOW_MS = Math.max(0.05, Number(String(process.env.FREE_CREDIT_WINDOW_HOURS || '').replace(/["'\s]/g, '')) || 5) * 3600000;
 const envNum = (name, def, min, max) => {
   const n = Number(process.env[name]);
   return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : def;
@@ -183,14 +185,23 @@ function capMessage(ms) {
 }
 const PLAN_EMPTY = 'You have used this month\'s plan credits. They renew with your next plan month.';
 
+const resetKeyFor = (key) => 'creditsreset:' + key.replace(/^credits:/, '');
+
 async function getCredits(key) {
   await redisCmd(['SETNX', key, String(FREE_CREDITS)]);
+  const resetAt = Number(await redisCmd(['GET', resetKeyFor(key)])) || 0;
+  if (resetAt && Date.now() >= resetAt) {
+    await redisCmd(['SET', key, String(FREE_CREDITS)]);
+    await redisCmd(['DEL', resetKeyFor(key)]);
+  }
   return Number(await redisCmd(['GET', key])) || 0;
 }
 
 // Returns the new balance, or null if there are not enough credits.
 async function spendCredits(key, cost) {
   await getCredits(key);
+  // The reset window starts with the first thing the user spends on, image or chat.
+  await redisCmd(['SET', resetKeyFor(key), String(Date.now() + FREE_WINDOW_MS), 'NX']);
   const left = Number(await redisCmd(['INCRBYFLOAT', key, String(-cost)]));
   if (left < 0) {
     await redisCmd(['INCRBYFLOAT', key, String(cost)]);
@@ -749,11 +760,19 @@ async function handleVideo(req, res, state) {
   if (prompt.length > VIDEO_MAX_PROMPT) return res.status(400).json({ error: 'The video description is too long. Keep it under 500 characters.' });
   const aspect = VIDEO_ASPECTS.includes(body.aspect) ? body.aspect : '16:9';
   const seconds = Math.min(VIDEO_MAX_SECONDS, Math.max(2, Math.round(Number(body.seconds)) || VIDEO_DEFAULT_SECONDS));
-  const resumed = typeof body.jobId === 'string' && VIDEO_JOB_RE.test(body.jobId);
-  const jobId = resumed ? body.jobId : randomBytes(8).toString('hex');
+  const askedResume = typeof body.jobId === 'string' && VIDEO_JOB_RE.test(body.jobId);
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
   const who = creditKeyFor(req, ip);
+
+  // A jobId skips the limit checks only if this server issued it for this same request.
+  const jobSig = createHash('sha256').update(JSON.stringify([who.id || 'anon', prompt, aspect, seconds])).digest('hex');
+  let resumed = false;
+  if (askedResume) {
+    try { resumed = (await redisCmd(['GET', 'vjob:' + body.jobId])) === jobSig; }
+    catch (e) { resumed = true; }   // store down: fail open, same as the credit checks
+  }
+  const jobId = resumed ? body.jobId : randomBytes(8).toString('hex');
 
   // ---- First call only: daily limit and enough credits (fail open if the store is down) ----
   let paid = false;
@@ -779,6 +798,10 @@ async function handleVideo(req, res, state) {
     }
   } catch (e) {
     console.error('Credits store unavailable, allowing video', e && e.message);
+  }
+
+  if (!resumed) {
+    try { await redisCmd(['SET', 'vjob:' + jobId, jobSig, 'EX', '7200']); } catch (e) { console.error('Could not save the video job'); }
   }
 
   const deadline = Date.now() + VIDEO_BUDGET_MS;
