@@ -6630,6 +6630,7 @@ document.addEventListener('click',function(e){
   function addActions(msg){
     var wrap = Array.prototype.find.call(msg.children, function(c){ return c.tagName === 'DIV' && !c.classList.contains('av'); });
     if(!wrap || !wrap.querySelector('.bubble') || wrap.querySelector('.cc-actions')) return;
+    if(wrap.querySelector('.img-card:not(.vid-card)')) return;   // images only get the download icon on the picture
     var bar = document.createElement('div');
     bar.className = 'cc-actions';
     ['copy','up','down','speak','share','redo'].forEach(function(k){
