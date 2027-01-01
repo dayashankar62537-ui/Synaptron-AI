@@ -4385,7 +4385,7 @@ document.addEventListener('click',function(e){
   const IMG_AR = { '1:1': '1 / 1', '16:9': '16 / 9', '9:16': '9 / 16', '4:3': '4 / 3', '4:5': '4 / 5' };
 
   // A hard limit on the browser side so a stuck image request can never hold a card forever.
-  const IMAGE_CLIENT_TIMEOUT_MS = 58000;
+  const IMAGE_CLIENT_TIMEOUT_MS = 70000;
   async function generateImage(prompt, aspect, resolution){
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), IMAGE_CLIENT_TIMEOUT_MS);
