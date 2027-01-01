@@ -4346,6 +4346,11 @@ document.addEventListener('click',function(e){
     // A request for a TEXT output (list, summary, email, a table of data...). Scene words like "on a table" do not count.
     const textTask = /^(explain|summari[sz]e|translate|write|tell|define|what|why|how)\b|\b(make|create|generate|give|prepare|build|draw)\s+(me\s+|us\s+)?(a\s+|an\s+|the\s+|some\s+|my\s+|our\s+)?(list|summary|email|essay|poem|story|article|caption|report|budget|plan|script|code|table|todo|to-do|note|notes|answer|quiz|itinerary|schedule|outline|resume|cv|letter|data)\b/;
     if (textTask.test(t)) return false;
+    // "birthday card banao" is a picture, unless the user asks for code or a web page
+    if (!/\b(html|css|code|website|web ?page|react|javascript)\b/.test(t) &&
+        /\b(birthday|greeting|wishes|wish|invitation|shaadi|wedding|anniversary|festival|diwali|new year|eid|christmas|holi)\b/.test(t) &&
+        /\b(card|post|poster|invitation)\b/.test(t) &&
+        /\b(generate|create|make|design|banao|banaao|banaiye|banado|bana|bnao|bna|chahiye|do)\b/.test(t)) return true;
     // Hinglish "BMW ki images do" and common typos such as "cerate a images"
     if (/\b(image|images|photo|photos|pic|pics|tasveer)\s+(do|dedo|de do|banado|bana do)\b/.test(t)) return true;
     if (subject.test(t) && /\b(cerate|creat|craete|genrate|generat|banado|bna)\b/.test(t)) return true;
