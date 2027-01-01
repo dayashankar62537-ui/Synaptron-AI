@@ -89,9 +89,11 @@ function setCors(req, res) {
 }
 
 // ---- Upstash Redis (same store and key style as api/chat.js) ----
+// Same cleanup as api/chat.js: Vercel values often carry spaces, newlines or quotes.
+const cleanEnv = (v) => String(v || '').trim().replace(/^["']+|["']+$/g, '').trim();
 async function redisCmd(cmd) {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = cleanEnv(process.env.UPSTASH_REDIS_REST_URL);
+  const token = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN);
   if (!url || !token) throw new Error('Credits store is not configured');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
