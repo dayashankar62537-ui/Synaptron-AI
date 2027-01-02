@@ -10,7 +10,19 @@ const API = 'https://api.cartesia.ai';
 const VERSION = '2026-03-01';
 const MODEL = (process.env.CARTESIA_MODEL || '').trim() || 'sonic-3.5';
 const MAX_TEXT = 1000;
-const LANGS = ['en', 'hi'];
+// Preview sentence for each supported language.
+const SAMPLES = {
+  hi: 'नमस्ते, मैं आपकी आवाज़ बन सकता हूँ।', en: 'Hello, this is how I sound.', pa: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਇਹ ਮੇਰੀ ਆਵਾਜ਼ ਹੈ।', bn: 'নমস্কার, এটা আমার কণ্ঠ।',
+  ta: 'வணக்கம், இது என் குரல்.', te: 'నమస్కారం, ఇది నా గొంతు.', mr: 'नमस्कार, हा माझा आवाज आहे.', gu: 'નમસ્તે, આ મારો અવાજ છે.',
+  kn: 'ನಮಸ್ಕಾರ, ಇದು ನನ್ನ ಧ್ವನಿ.', ml: 'നമസ്കാരം, ഇതാണ് എന്റെ ശബ്ദം.', es: 'Hola, así suena mi voz.', fr: 'Bonjour, voici ma voix.',
+  de: 'Hallo, so klingt meine Stimme.', it: 'Ciao, questa è la mia voce.', pt: 'Olá, esta é a minha voz.', ru: 'Здравствуйте, это мой голос.',
+  ar: 'مرحبا، هذا هو صوتي.', ja: 'こんにちは、これが私の声です。', ko: '안녕하세요, 제 목소리입니다.', zh: '你好，这是我的声音。'
+};
+const LANGS = Object.keys(SAMPLES);
+const mp3 = (voice, text, language) => ({
+  method: 'POST',
+  body: JSON.stringify({ model_id: MODEL, transcript: text, voice: { mode: 'id', id: voice }, language, output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 } })
+});
 const FREE_CREDITS = 10;
 
 const ALLOWED_ORIGINS = [
@@ -170,15 +182,39 @@ export default async function handler(req, res) {
   if (!key) return res.status(503).json({ error: 'Voice is not set up yet. Add CARTESIA_API_KEY in Vercel and redeploy.' });
 
   if (req.method === 'GET') {
-    const all = new Map();
-    for (const lang of LANGS) {
-      const r = await cartesia('/voices?limit=100&language=' + lang, key);
-      if (!r.ok) continue;
-      const list = Array.isArray(r.data) ? r.data : r.data.data || [];
-      list.forEach((v) => all.set(v.id, { id: v.id, name: v.name, language: v.language, gender: v.gender, description: v.description }));
+    const id = String((req.query && req.query.preview) || '');
+    if (id) {
+      // Each sample is generated once and then served from Redis, so replays cost nothing.
+      const lang = String(req.query.language || '');
+      if (!loginEmail(req)) return res.status(401).json({ error: 'Voice sunne ke liye Google se sign in karein.' });
+      if (!/^[\w-]{10,60}$/.test(id) || !SAMPLES[lang]) return res.status(400).json({ error: 'Invalid voice.' });
+      const cacheKey = 'voicesample:' + id + ':' + lang;
+      try {
+        let b64 = await redisCmd(['GET', cacheKey]);
+        if (!b64) {
+          const s = await cartesia('/tts/bytes', key, mp3(id, SAMPLES[lang], lang));
+          if (!s.ok) return res.status(502).json({ error: 'Preview nahi ban paya.' });
+          b64 = s.data.toString('base64');
+          await redisCmd(['SET', cacheKey, b64]);
+        }
+        return res.status(200).json({ audio: 'data:audio/mpeg;base64,' + b64 });
+      } catch (e) {
+        console.error('Preview failed', e && e.message);
+        return res.status(503).json({ error: 'Preview abhi available nahi hai.' });
+      }
     }
-    if (!all.size) return res.status(502).json({ error: 'Could not load voices.' });
-    return res.status(200).json({ voices: [...all.values()] });
+    const all = [];
+    let after = '';
+    for (let page = 0; page < 10; page++) {
+      const r = await cartesia('/voices?limit=100' + (after ? '&starting_after=' + encodeURIComponent(after) : ''), key);
+      if (!r.ok) break;
+      const list = Array.isArray(r.data) ? r.data : r.data.data || [];
+      list.forEach((v) => { if (SAMPLES[v.language]) all.push({ id: v.id, name: v.name, language: v.language, gender: v.gender, description: v.description }); });
+      if (!r.data.has_more || !list.length) break;
+      after = list[list.length - 1].id;
+    }
+    if (!all.length) return res.status(502).json({ error: 'Could not load voices.' });
+    return res.status(200).json({ voices: all });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
@@ -216,16 +252,7 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'Credits could not be checked. Try again shortly.' });
   }
 
-  const r = await cartesia('/tts/bytes', key, {
-    method: 'POST',
-    body: JSON.stringify({
-      model_id: MODEL,
-      transcript: text,
-      voice: { mode: 'id', id: voiceId },
-      language,
-      output_format: { container: 'mp3', sample_rate: 44100, bit_rate: 128000 }
-    })
-  });
+  const r = await cartesia('/tts/bytes', key, mp3(voiceId, text, language));
   if (!r.ok) {
     if (chargeKey) await refundCredits(chargeKey, cost);
     return res.status(502).json({ error: 'Voice could not be created. Your credits were not used.' });
