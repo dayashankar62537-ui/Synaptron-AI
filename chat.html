@@ -8431,38 +8431,59 @@ body.dark-theme #avVoice,html[data-theme=dark] #avVoice{--bg:#1f1f1d;--side:#191
   box.innerHTML='<nav><b>Aviqo Voice</b><button data-go="home">Home</button><button data-go="tts">Text to Speech</button><button data-go="lib">Voice Library</button><button class="x">&#8592; Back to chat</button></nav><main><div class="wrap">'+
     '<div class="msg" aria-live="polite"></div>'+
     '<section data-p="home"><h2>Home</h2><div class="cards"><button data-go="tts"><b>Text to Speech &rsaquo;</b><small>Apne text ko awaaz mein badlo</small></button><button data-go="lib"><b>Voice Library &rsaquo;</b><small>Apni pasand ki awaaz chuno</small></button></div><h2>Featured voices</h2><div class="feat"></div></section>'+
-    '<section data-p="tts"><h2>Text to Speech</h2><textarea maxlength="1000" placeholder="Yahan apna text likho..."></textarea><small class="cnt">0 / 1000</small><div class="row"><select class="lg" aria-label="Language"><option value="hi">Hindi</option><option value="en">English</option></select><select class="vc" aria-label="Voice"></select><button class="go">Generate voice</button></div><div class="out"></div></section>'+
+    '<section data-p="tts"><h2>Text to Speech</h2><textarea maxlength="1000" placeholder="Yahan apna text likho..."></textarea><small class="cnt">0 / 1000</small><div class="row"><select class="lg" aria-label="Language"></select><select class="vc" aria-label="Voice"></select><button class="hear">&#9654; Voice suno</button><button class="go">Generate voice</button></div><small>Example (click karo):</small><div class="row ex"></div><div class="out"></div></section>'+
     '<section data-p="lib"><h2>Voice Library</h2><input type="search" placeholder="Search voices" aria-label="Search voices"><div class="all"></div></section></div></main>';
   document.body.appendChild(box);
   function q(s){ return box.querySelector(s); }
   function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
-  var voices=[], loaded=false, LANG={hi:'Hindi',en:'English'}, GEN={masculine:'Male',feminine:'Female'};
+  var voices=[], loaded=false, LANG={hi:'Hindi',en:'English',pa:'Punjabi',bn:'Bengali',ta:'Tamil',te:'Telugu',mr:'Marathi',gu:'Gujarati',kn:'Kannada',ml:'Malayalam',es:'Spanish',fr:'French',de:'German',it:'Italian',pt:'Portuguese',ru:'Russian',ar:'Arabic',ja:'Japanese',ko:'Korean',zh:'Chinese'}, GEN={masculine:'Male',feminine:'Female'};
+  var player=new Audio(), cache={};
+  function preview(id, lang, btn){
+    var k=id+lang, old=btn.textContent;
+    function play(src){ player.src=src; player.play().catch(function(){ q('.msg').textContent='Dobara ▶ dabayein.'; }); }
+    if(cache[k]) return play(cache[k]);
+    btn.disabled=true; btn.textContent='...';
+    fetch('/api/voice?preview='+encodeURIComponent(id)+'&language='+lang).then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error); cache[k]=d.audio; q('.msg').textContent=''; play(d.audio); }); })
+      .catch(function(e){ q('.msg').textContent=e.message||'Preview nahi chala.'; })
+      .then(function(){ btn.disabled=false; btn.textContent=old; });
+  }
+  var EX={hi:[['Video intro','नमस्ते दोस्तों! मेरे चैनल पर आपका स्वागत है।'],['Aviqo AI ad','Aviqo AI के साथ बनाइए images, code और बहुत कुछ। आज ही आज़माइए!'],['New Year','आपको और आपके परिवार को नया साल बहुत-बहुत मुबारक!']],
+    en:[['Video intro','Hello everyone! Welcome to my channel.'],['Aviqo AI ad','Create images, code and much more with Aviqo AI. Try it today!'],['Thanks','Thank you for watching. See you in the next video!']],
+    pa:[['Welcome','ਸਤ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ।']]};
+  function examples(){
+    var t=q('.ex'); t.innerHTML='';
+    (EX[q('.lg').value]||[]).forEach(function(x){ var c=el('button',null,x[0]); c.onclick=function(){ q('textarea').value=x[1]; q('textarea').oninput(); }; t.appendChild(c); });
+    t.previousElementSibling.hidden=!t.children.length;
+  }
   function show(p){ box.querySelectorAll('section').forEach(function(s){ s.hidden=s.dataset.p!==p; }); box.querySelectorAll('nav [data-go]').forEach(function(x){ x.classList.toggle('on',x.dataset.go===p); }); q('main').scrollTop=0; }
   function fill(id){
     var lg=q('.lg').value, sel=q('.vc'); sel.innerHTML='';
     voices.filter(function(v){ return v.language===lg; }).forEach(function(v){ var o=el('option',null,v.name); o.value=v.id; sel.appendChild(o); });
     if(id) sel.value=id;
+    examples();
   }
   function row(v, i){
     var r=el('div','v'), d=el('span','dot',String(v.name||'?').charAt(0)); d.style.background='hsl('+((i*67+20)%360)+' 65% 50%)';
     var n=el('div','nm'); n.appendChild(el('b',null,v.name)); n.appendChild(el('small',null,v.description||''));
     var u=el('button',null,'Use'); u.onclick=function(){ q('.lg').value=v.language; fill(v.id); show('tts'); q('textarea').focus(); };
-    r.appendChild(d); r.appendChild(n); r.appendChild(el('span','meta',LANG[v.language]||v.language)); r.appendChild(el('span','meta',GEN[v.gender]||'')); r.appendChild(u); return r;
+    r.appendChild(d); r.appendChild(n); r.appendChild(el('span','meta',LANG[v.language]||v.language)); r.appendChild(el('span','meta',GEN[v.gender]||'')); var h=el('button',null,'▶'); h.setAttribute('aria-label','Suno '+v.name); h.onclick=function(){ preview(v.id, v.language, h); }; r.appendChild(h); r.appendChild(u); return r;
   }
   function list(target, arr){ target.innerHTML=''; arr.forEach(function(v,i){ target.appendChild(row(v,i)); }); }
   function load(){
     if(loaded) return; q('.msg').textContent='Voices load ho rahi hain...';
     fetch('/api/voice').then(function(r){ return r.json().catch(function(){ throw new Error('Voice server se sahi jawab nahi aaya (code '+r.status+'). api/voice.js deploy check karein.'); }).then(function(d){ if(!r.ok) throw new Error(d.error);
       voices=d.voices.filter(function(v){ return LANG[v.language]; }); loaded=true; q('.msg').textContent='';
+      q('.lg').innerHTML=''; Object.keys(LANG).forEach(function(c){ if(voices.some(function(v){ return v.language===c; })){ var o=el('option',null,LANG[c]); o.value=c; q('.lg').appendChild(o); } });
       var hi=voices.filter(function(v){ return v.language==='hi'; }), en=voices.filter(function(v){ return v.language==='en'; });
       list(q('.feat'), hi.slice(0,3).concat(en.slice(0,3))); list(q('.all'), voices); fill(); }); })
       .catch(function(e){ q('.msg').textContent=e.message||'Voices load nahi hui.'; });
   }
   item.addEventListener('click', function(e){ e.stopPropagation(); var m=document.getElementById('ccModelBtn'); if(m && m.getAttribute('aria-expanded')==='true') m.click(); box.hidden=false; show('home'); load(); });
-  function close(){ box.hidden=true; var a=q('audio'); if(a) a.pause(); }
+  function close(){ box.hidden=true; var a=q('audio'); if(a) a.pause(); player.pause(); }
   box.addEventListener('click', function(e){ e.stopPropagation(); var g=e.target.closest('[data-go]'); if(g) show(g.dataset.go); if(e.target.closest('.x')) close(); });
   box.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key==='Escape') close(); });
   q('.lg').onchange=function(){ fill(); };
+  q('.hear').onclick=function(){ if(q('.vc').value) preview(q('.vc').value, q('.lg').value, this); };
   q('input').oninput=function(){ var t=this.value.toLowerCase(); list(q('.all'), voices.filter(function(v){ return (v.name+' '+(v.description||'')).toLowerCase().indexOf(t)>=0; })); };
   q('textarea').oninput=function(){ var n=this.value.length; q('.cnt').textContent=n+' / 1000'+(n?' · '+Math.ceil(n/200)+' credit':''); };
   q('.go').onclick=function(){
