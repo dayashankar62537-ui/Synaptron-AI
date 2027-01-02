@@ -131,8 +131,8 @@ async function chargePlan(id, plan, cost) {
 
 function capMessage(ms) {
   const mins = Math.ceil(ms / 60000);
-  const time = mins >= 60 ? Math.floor(mins / 60) + ' ghante ' + (mins % 60) + ' minute' : mins + ' minute';
-  return 'Aaj ki limit poori ho gayi. ' + time + ' baad dobara try karein. (Daily limit reached.)';
+  const time = mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min';
+  return 'Daily limit reached. Please try again in ' + time + '.';
 }
 const PLAN_EMPTY = 'You have used this month\'s plan credits. They renew with your next plan month.';
 
@@ -186,21 +186,21 @@ export default async function handler(req, res) {
     if (id) {
       // Each sample is generated once and then served from Redis, so replays cost nothing.
       const lang = String(req.query.language || '');
-      if (!loginEmail(req)) return res.status(401).json({ error: 'Voice sunne ke liye Google se sign in karein.' });
+      if (!loginEmail(req)) return res.status(401).json({ error: 'Please sign in with Google to preview voices.' });
       if (!/^[\w-]{10,60}$/.test(id) || !SAMPLES[lang]) return res.status(400).json({ error: 'Invalid voice.' });
       const cacheKey = 'voicesample:' + id + ':' + lang;
       try {
         let b64 = await redisCmd(['GET', cacheKey]);
         if (!b64) {
           const s = await cartesia('/tts/bytes', key, mp3(id, SAMPLES[lang], lang));
-          if (!s.ok) return res.status(502).json({ error: 'Preview nahi ban paya.' });
+          if (!s.ok) return res.status(502).json({ error: 'Could not create the preview.' });
           b64 = s.data.toString('base64');
           await redisCmd(['SET', cacheKey, b64]);
         }
         return res.status(200).json({ audio: 'data:audio/mpeg;base64,' + b64 });
       } catch (e) {
         console.error('Preview failed', e && e.message);
-        return res.status(503).json({ error: 'Preview abhi available nahi hai.' });
+        return res.status(503).json({ error: 'Preview is not available right now.' });
       }
     }
     const all = [];
