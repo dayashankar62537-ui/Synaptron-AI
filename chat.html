@@ -8415,6 +8415,11 @@ body.dark-theme #avVoice,html[data-theme=dark] #avVoice{--bg:#1f1f1d;--side:#191
 #avVoice .go{background:var(--fg);color:var(--bg);font-weight:600;}#avVoice audio{width:100%;margin-top:12px;}#avVoice a.dl{display:inline-block;text-decoration:none;margin-top:8px;}
 #avVoice input{width:100%;box-sizing:border-box;margin-bottom:8px;cursor:text;}
 @media (max-width:640px){#avVoice{flex-direction:column;}#avVoice nav{width:auto;flex-direction:row;overflow-x:auto;padding:10px;border-right:0;border-bottom:1px solid var(--ln);}#avVoice nav b{display:none;}#avVoice nav button{white-space:nowrap;}#avVoice main{padding:16px;}#avVoice .v .meta{display:none;}}
+/* Stop the site-wide nav and section styles from stretching this screen */
+#avVoice nav{position:static;inset:auto;height:auto;margin:0;justify-content:flex-start;align-items:stretch;flex-wrap:nowrap;box-shadow:none;backdrop-filter:none;transform:none;}
+#avVoice nav button{flex:0 0 auto;width:auto;margin:0;}
+#avVoice main{margin:0;}#avVoice section{position:static;margin:0;padding:0;min-height:0;display:block;}#avVoice .wrap{padding:0;}
+#avVoice .msg{margin-bottom:12px;}#avVoice .msg:empty{display:none;}
 </style>
 <script>
 (function(){
@@ -8447,7 +8452,7 @@ body.dark-theme #avVoice,html[data-theme=dark] #avVoice{--bg:#1f1f1d;--side:#191
   function list(target, arr){ target.innerHTML=''; arr.forEach(function(v,i){ target.appendChild(row(v,i)); }); }
   function load(){
     if(loaded) return; q('.msg').textContent='Voices load ho rahi hain...';
-    fetch('/api/voice').then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error);
+    fetch('/api/voice').then(function(r){ return r.json().catch(function(){ throw new Error('Voice server se sahi jawab nahi aaya (code '+r.status+'). api/voice.js deploy check karein.'); }).then(function(d){ if(!r.ok) throw new Error(d.error);
       voices=d.voices.filter(function(v){ return LANG[v.language]; }); loaded=true; q('.msg').textContent='';
       var hi=voices.filter(function(v){ return v.language==='hi'; }), en=voices.filter(function(v){ return v.language==='en'; });
       list(q('.feat'), hi.slice(0,3).concat(en.slice(0,3))); list(q('.all'), voices); fill(); }); })
@@ -8465,7 +8470,7 @@ body.dark-theme #avVoice,html[data-theme=dark] #avVoice{--bg:#1f1f1d;--side:#191
     if(!text){ q('.msg').textContent='Pehle text likho.'; return; }
     btn.disabled=true; q('.msg').textContent='Voice ban rahi hai...'; q('.out').innerHTML='';
     fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,voiceId:q('.vc').value,language:q('.lg').value})})
-      .then(function(r){ return r.json().then(function(d){
+      .then(function(r){ return r.json().catch(function(){ throw new Error('Voice server se sahi jawab nahi aaya (code '+r.status+'). api/voice.js deploy check karein.'); }).then(function(d){
         if(!r.ok) throw new Error(d.error);
         q('.msg').textContent='Ready. '+d.cost+' credit use hua'+(d.credits!=null?', '+d.credits+' bache.':'.');
         var a=el('audio'); a.controls=true; a.src=d.audio;
