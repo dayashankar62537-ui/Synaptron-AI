@@ -8393,5 +8393,119 @@ html body #avInstall .ios{margin-top:8px; padding:9px; font-size:11.5px;}
   };
 })();
 </script>
+<!-- Aviqo Voice mode (text to speech) -->
+<style>
+#avVoice{position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;}
+#avVoice[hidden]{display:none;}
+#avVoice .bx{width:min(520px,100%);max-height:90vh;overflow:auto;background:#fff;color:#111;border-radius:18px;padding:20px;font:14px/1.5 Inter,system-ui,sans-serif;}
+#avVoice h3{margin:0 0 12px;font-size:18px;display:flex;justify-content:space-between;align-items:center;}
+#avVoice textarea,#avVoice select,#avVoice button,#avVoice a.dl{font:inherit;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.4);border-radius:10px;padding:10px 12px;}
+#avVoice textarea{width:100%;box-sizing:border-box;min-height:130px;resize:vertical;}
+#avVoice .row{display:flex;gap:8px;margin:10px 0;}#avVoice select{flex:1;min-width:0;}#avVoice option{color:#111;}
+#avVoice .go{width:100%;background:#111;color:#fff;border-color:#111;cursor:pointer;font-weight:600;}
+#avVoice audio{width:100%;margin-top:12px;}#avVoice a.dl{display:inline-block;margin-top:8px;text-decoration:none;}
+body.dark-theme #avVoice .bx,html[data-theme=dark] #avVoice .bx{background:#1f1f1d;color:#f1efe8;}
+body.dark-theme #avVoice .go,html[data-theme=dark] #avVoice .go{background:#f1efe8;color:#111;border-color:#f1efe8;}
+</style>
+<script>
+(function(){
+  var pop=document.getElementById('ccModelPop'); if(!pop) return;
+  var item=document.createElement('button'); item.type='button'; item.className='cc-model-item'; item.setAttribute('role','menuitem');
+  item.innerHTML='<span class="mi-txt"><span class="mi-name">Aviqo Voice</span><span class="mi-desc">Turn your text into speech</span></span>';
+  pop.insertBefore(item, pop.querySelector('.cc-model-sep'));
+  var box=document.createElement('div'); box.id='avVoice'; box.hidden=true;
+  box.innerHTML='<div class="bx" role="dialog" aria-label="Aviqo Voice"><h3>Aviqo Voice<button type="button" class="x" aria-label="Close">&#10005;</button></h3>'+
+    '<textarea maxlength="1000" placeholder="Yahan apna text likho..."></textarea><div class="cnt">0 / 1000</div>'+
+    '<div class="row"><select class="lg" aria-label="Language"><option value="hi">Hindi</option><option value="en">English</option></select><select class="vc" aria-label="Voice"></select></div>'+
+    '<button type="button" class="go">Generate voice</button><div class="msg" aria-live="polite"></div><div class="out"></div></div>';
+  document.body.appendChild(box);
+  function q(s){ return box.querySelector(s); }
+  var voices=null;
+  function fill(){
+    var lg=q('.lg').value, sel=q('.vc'); sel.innerHTML='';
+    var list=(voices||[]).filter(function(v){ return v.language===lg; }); if(!list.length) list=voices||[];
+    list.forEach(function(v){ var o=document.createElement('option'); o.value=v.id; o.textContent=v.name; sel.appendChild(o); });
+  }
+  function load(){
+    if(voices) return; q('.msg').textContent='Voices load ho rahi hain...';
+    fetch('/api/voice').then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error); voices=d.voices; fill(); q('.msg').textContent=''; }); })
+      .catch(function(e){ q('.msg').textContent=e.message||'Voices load nahi hui.'; });
+  }
+  item.addEventListener('click', function(e){ e.stopPropagation(); pop.classList.remove('open','show'); var m=document.getElementById('ccModelBtn'); if(m && m.getAttribute('aria-expanded')==='true') m.click(); box.hidden=false; load(); q('textarea').focus(); });
+  function close(){ box.hidden=true; var a=q('audio'); if(a) a.pause(); }
+  q('.x').onclick=close;
+  box.addEventListener('click', function(e){ e.stopPropagation(); if(e.target===box) close(); });
+  box.addEventListener('keydown', function(e){ e.stopPropagation(); if(e.key==='Escape') close(); });
+  q('.lg').onchange=fill;
+  q('textarea').oninput=function(){ var n=this.value.length; q('.cnt').textContent=n+' / 1000'+(n?' · '+Math.ceil(n/200)+' credit':''); };
+  q('.go').onclick=function(){
+    var btn=this, text=q('textarea').value.trim();
+    if(!text){ q('.msg').textContent='Pehle text likho.'; return; }
+    btn.disabled=true; q('.msg').textContent='Voice ban rahi hai...'; q('.out').innerHTML='';
+    fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,voiceId:q('.vc').value,language:q('.lg').value})})
+      .then(function(r){ return r.json().then(function(d){
+        if(!r.ok) throw new Error(d.error);
+        q('.msg').textContent='Ready. '+d.cost+' credit use hua'+(d.credits!=null?', '+d.credits+' bache.':'.');
+        var a=document.createElement('audio'); a.controls=true; a.src=d.audio;
+        var l=document.createElement('a'); l.className='dl'; l.href=d.audio; l.download='aviqo-voice.mp3'; l.textContent='Download MP3';
+        q('.out').appendChild(a); q('.out').appendChild(l); a.play().catch(function(){});
+      }); })
+      .catch(function(e){ q('.msg').textContent=e.message||'Kuch gadbad ho gayi.'; })
+      .then(function(){ btn.disabled=false; });
+  };
+})();
+</script>
+<!-- Exact text on AI posters: drawn in the browser, so spelling is always right -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@600;800&display=swap">
+<script>
+(function(){
+  var real = window.fetch.bind(window);
+  function wrap(x, text, max){
+    var out=[], line='';
+    String(text).split(/\s+/).forEach(function(w){ var t=(line+' '+w).trim(); if(line && x.measureText(t).width>max){ out.push(line); line=w; } else line=t; });
+    if(line) out.push(line); return out;
+  }
+  function draw(src, o){
+    var fonts = document.fonts ? Promise.race([Promise.all([document.fonts.load('100px "Great Vibes"'), document.fonts.load('800 100px Poppins'), document.fonts.load('600 40px Poppins')]), new Promise(function(r){ setTimeout(r,3000); })]).catch(function(){}) : Promise.resolve();
+    return fonts.then(function(){ return new Promise(function(ok, no){
+      var im=new Image(); im.onerror=no; im.onload=function(){
+        var c=document.createElement('canvas'), W=c.width=im.naturalWidth, H=c.height=im.naturalHeight, x=c.getContext('2d'), S=Math.min(W,H);
+        x.drawImage(im,0,0);
+        var g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,'rgba(5,8,30,.7)'); g.addColorStop(.55,'rgba(5,8,30,.25)'); g.addColorStop(1,'rgba(5,8,30,.85)'); x.fillStyle=g; x.fillRect(0,0,W,H);
+        x.textAlign='center'; x.textBaseline='middle'; x.shadowColor='rgba(0,0,0,.65)'; x.shadowBlur=S*.025; x.shadowOffsetY=S*.008;
+        function fit(t, font, size){ do { x.font=font.replace('#', Math.round(size)); size*=.94; } while(x.measureText(t).width>W*.88 && size>12); }
+        function gold(y, h){ var q=x.createLinearGradient(0,y-h/2,0,y+h/2); q.addColorStop(0,'#fff6c8'); q.addColorStop(.5,'#ffd34d'); q.addColorStop(1,'#d9930d'); return q; }
+        var m=/^(Happy)\s+(.*?)(?:\s+(20\d\d))?$/.exec(o.headline);
+        if(m){
+          x.fillStyle='#fff'; fit(m[1],'#px "Great Vibes", cursive', S*.15); x.fillText(m[1], W/2, H*.14);
+          fit(m[2],'#px "Great Vibes", cursive', S*.17); x.fillText(m[2], W/2, H*.29);
+          if(m[3]){ fit(m[3],'800 #px Poppins, sans-serif', S*.27); x.fillStyle=gold(H*.49,S*.22); x.fillText(m[3], W/2, H*.49); }
+        } else {
+          x.font='800 '+Math.round(S*.1)+'px Poppins, sans-serif';
+          var hl=wrap(x, o.headline, W*.86);
+          hl.forEach(function(t,i){ var y=H*.3+i*S*.125; fit(t,'800 #px Poppins, sans-serif', S*.1); x.fillStyle=gold(y,S*.1); x.fillText(t, W/2, y); });
+        }
+        if(o.line){
+          x.fillStyle='#fff'; x.font='600 '+Math.round(S*.042)+'px Poppins, sans-serif';
+          wrap(x, o.line, W*.8).forEach(function(t,i){ x.fillText(t, W/2, H*.75+i*S*.062); });
+        }
+        ok(c.toDataURL('image/jpeg', .92));
+      }; im.src=src;
+    }); });
+  }
+  window.fetch = function(input, init){
+    var url = typeof input==='string' ? input : (input && input.url) || '';
+    if(!/\/api\/generate-image/.test(url) || !init || typeof init.body!=='string') return real(input, init);
+    try { var b=JSON.parse(init.body); if(b.kind==='video') return real(input, init); b.overlay=true; init=Object.assign({}, init, {body:JSON.stringify(b)}); } catch(e){ return real(input, init); }
+    return real(input, init).then(function(r){
+      if(!r.ok) return r;
+      return r.clone().json().then(function(d){
+        if(!d.overlay || !d.image) return r;
+        return draw(d.image, d.overlay).then(function(img){ d.image=img; d.bytes=null; return new Response(JSON.stringify(d), {status:r.status, headers:{'Content-Type':'application/json'}}); });
+      }).catch(function(){ return r; });
+    });
+  };
+})();
+</script>
 </body>
 </html>
