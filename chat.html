@@ -4637,6 +4637,7 @@ document.addEventListener('click',function(e){
     // Explicit choice wins; otherwise a ratio written in the message; otherwise Auto.
     const aspect = opts.aspect || (picked !== 'auto' ? picked : (aspectFromText(prompt) || 'auto'));
     const msgEl = opts.msg || makeImgMsg();
+    const chatId = ccRead().current;   // image usi chat mein save ho jahan maangi thi
     const m = { prompt: prompt, genPrompt: opts.genPrompt || null, aspect: aspect, resolution: resolution, status: 'pending', design: opts.design || null, optional: !!opts.optional };
     renderImgCard(msgEl, m);
     generateImage(opts.genPrompt || prompt, aspect, resolution).then(data=>{
@@ -4647,7 +4648,7 @@ document.addEventListener('click',function(e){
       m.height = data.height;
       m.sizeApplied = data.sizeApplied === true;
       renderImgCard(msgEl, m);
-      ccLog({ r:'a', t: '[Generated image] ' + prompt });
+      saveImgToChat(chatId, m);
       try{ if(window.aviqoGalleryAdd) window.aviqoGalleryAdd({ prompt: prompt, dataUrl: data.image, aspect: aspect, w: data.width, h: data.height }); }catch(e){}
       if (m.design){
         const bubble = msgEl.querySelector('.bubble');
@@ -5184,6 +5185,35 @@ document.addEventListener('click',function(e){
     });
   }
 
+  // ---- Generated images: photo IndexedDB mein, chat mein sirf uski id ----
+  function saveImgToChat(chatId, m){
+    var id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+    window.aviqoImg.put(id, m.dataUrl);
+    var entry = { r:'a', t:'[Generated image] ' + m.prompt, gen:id, desc:m.description, ar:m.aspect, res:m.resolution };
+    var d = ccRead();
+    var c = d.chats.find(function(x){ return x.id === chatId; });
+    if(!c){ if(!chatId) ccLog(entry); return; }   // chat delete ho chuki ho to kuch mat karo
+    c.msgs.push(entry); c.ts = Date.now();
+    if(c.msgs.length > 200) c.msgs = c.msgs.slice(-200);
+    ccWrite(d);
+    ccRenderRecents();
+  }
+  function restoreImg(entry){
+    var msgEl = makeImgMsg();   // turant jagah bana lo taaki messages ka order sahi rahe
+    var prompt = entry.t.replace(/^\[Generated image\] /, '');
+    var saved = entry.gen ? window.aviqoImg.get(entry.gen) : Promise.resolve(null);
+    saved.then(function(url){
+      if(url || !window.aviqoGalleryFind) return url;
+      return window.aviqoGalleryFind(prompt);   // purani chats: "Images" gallery se wapas lao
+    }).catch(function(){ return null; }).then(function(url){
+      if(!url){
+        msgEl.querySelector('.img-card').textContent = 'This image is not saved in this browser: ' + prompt;
+        return;
+      }
+      renderImgCard(msgEl, { status:'done', prompt:prompt, dataUrl:url, description:entry.desc || '', aspect:entry.ar || 'auto', resolution:entry.res || 'standard' });
+    });
+  }
+
   // ---- chat history (text only, saved per account on this browser) ----
   var CC_CHATS_KEY = 'aviqo_chats_';
   var ccSilent = false;           // true while replaying saved messages (so they are not saved twice)
@@ -5225,6 +5255,7 @@ document.addEventListener('click',function(e){
       msgs.forEach(function(m){
         if(m.r === 'u') addUserMsg(m.t, null, m.img);
         else if(m.site) addSiteCard(m.site, m.sum || '');
+        else if(/^\[Generated image\] /.test(m.t || '')) restoreImg(m);
         else addAiMsg(m.t, null, null, m.src, m.steps, m.ev, m.vis);
       });
     } finally { ccSilent = false; }
@@ -7516,6 +7547,12 @@ var ART=[
       var extra=a.slice(150); if(!extra.length) return;
       return run('readwrite',function(s){ extra.forEach(function(x){ s.delete(x.id); }); });
     }).then(function(){ if(!panel.hidden && tab==='mine') render(); }).catch(function(){});
+  };
+  window.aviqoGalleryFind=function(prompt){
+    return listMine().then(function(a){
+      var x=a.find(function(i){ return i.prompt===prompt; });
+      return x ? x.dataUrl : null;
+    }).catch(function(){ return null; });
   };
   function openLb(item){
     var lb=document.getElementById('imgLb'); if(!lb) return;
