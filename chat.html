@@ -4334,6 +4334,7 @@ document.addEventListener('click',function(e){
     const c = activeRequest;
     if(!c) return;
     activeRequest = null;
+    if(c.onStop){ c.onStop(); setBusy(false); return; }   // image: apna card khud update karta hai
     c.abort();
     removeTyping();
     setBusy(false);
@@ -4433,8 +4434,9 @@ document.addEventListener('click',function(e){
 
   // A hard limit on the browser side so a stuck image request can never hold a card forever.
   const IMAGE_CLIENT_TIMEOUT_MS = 70000;
-  async function generateImage(prompt, aspect, resolution){
+  async function generateImage(prompt, aspect, resolution, stopSignal){
     const ctrl = new AbortController();
+    if(stopSignal) stopSignal.addEventListener('abort', () => ctrl.abort(), { once:true });
     const timer = setTimeout(() => ctrl.abort(), IMAGE_CLIENT_TIMEOUT_MS);
     let res, data;
     try {
@@ -4631,6 +4633,7 @@ document.addEventListener('click',function(e){
   // elsewhere the defaults (Auto, Standard) are used. opts.msg reuses a card (Retry).
   function runImage(prompt, opts){
     opts = opts || {};
+    if(!opts.optional && activeRequest) return;   // ek time par ek hi request
     const useSettings = opts.settings !== undefined ? !!opts.settings : imageSettingsVisible();
     const picked = useSettings ? document.getElementById('imgAspect').value : 'auto';
     const resolution = opts.resolution || (useSettings ? document.getElementById('imgRes').value : 'standard');
@@ -4640,7 +4643,24 @@ document.addEventListener('click',function(e){
     const chatId = ccRead().current;   // image usi chat mein save ho jahan maangi thi
     const m = { prompt: prompt, genPrompt: opts.genPrompt || null, aspect: aspect, resolution: resolution, status: 'pending', design: opts.design || null, optional: !!opts.optional };
     renderImgCard(msgEl, m);
-    generateImage(opts.genPrompt || prompt, aspect, resolution).then(data=>{
+    // Image ban rahi ho to Send button "Stop" ban jata hai
+    const job = new AbortController();
+    let stopped = false;
+    const release = () => { if(activeRequest === job){ activeRequest = null; setBusy(false); } };
+    if(!opts.optional){
+      job.isImage = true;
+      job.onStop = () => {
+        stopped = true;
+        job.abort();
+        m.status = 'error';
+        m.error = 'Image generation stopped.';
+        renderImgCard(msgEl, m);
+      };
+      activeRequest = job;
+      setBusy(true);
+    }
+    generateImage(opts.genPrompt || prompt, aspect, resolution, job.signal).then(data=>{
+      if(stopped) return;
       m.status = 'done';
       m.dataUrl = data.image;
       m.description = data.description || (data.overlay ? data.overlay.headline + '! ' + data.overlay.line : 'Ye rahi aapki image ✨ Kuch badalna ho to "Edit" dabao.');
@@ -4668,6 +4688,7 @@ document.addEventListener('click',function(e){
         sessionStorage.setItem('aviqo_generated_image', JSON.stringify({ dataUrl: data.image, prompt: prompt, ts: Date.now() }));
       }catch(e){}
     }).catch(err=>{
+      if(stopped) return;
       m.status = 'error';
       m.upgrade = !!(err && err.upgrade);
       m.detail = isConnectionError(err) ? CONNECTION_MSG : ((err && err.message) || 'Unknown error');
@@ -4675,7 +4696,7 @@ document.addEventListener('click',function(e){
       m.error = m.optional ? 'Diagram unavailable. Your written solution is still ready.' : m.detail;
       console.warn('[image] generation failed:', m.detail, err && err.status ? 'HTTP ' + err.status : '');
       renderImgCard(msgEl, m);
-    }).finally(()=>{ refreshCredits(); });
+    }).finally(()=>{ release(); refreshCredits(); });
   }
 
   // ---- Video generation: real text-to-video through /api/generate-video. Each video is its own card. ----
@@ -5248,6 +5269,8 @@ document.addEventListener('click',function(e){
     ccRenderRecents();
   }
   function ccResetUI(){
+    // doosri chat kholne par image peeche banti rahe, par Send button free ho jaye
+    if(activeRequest && activeRequest.isImage){ activeRequest = null; setBusy(false); }
     siteFlow = null;
     Array.prototype.slice.call(body.children).forEach(function(n){
       if(!n.classList.contains('intro')) n.remove();
