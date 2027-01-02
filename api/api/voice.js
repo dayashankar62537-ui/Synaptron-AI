@@ -170,10 +170,15 @@ export default async function handler(req, res) {
   if (!key) return res.status(503).json({ error: 'Voice is not set up yet. Add CARTESIA_API_KEY in Vercel and redeploy.' });
 
   if (req.method === 'GET') {
-    const r = await cartesia('/voices?limit=100', key);
-    if (!r.ok) return res.status(502).json({ error: 'Could not load voices.' });
-    const list = Array.isArray(r.data) ? r.data : r.data.data || [];
-    return res.status(200).json({ voices: list.map((v) => ({ id: v.id, name: v.name, language: v.language })) });
+    const all = new Map();
+    for (const lang of LANGS) {
+      const r = await cartesia('/voices?limit=100&language=' + lang, key);
+      if (!r.ok) continue;
+      const list = Array.isArray(r.data) ? r.data : r.data.data || [];
+      list.forEach((v) => all.set(v.id, { id: v.id, name: v.name, language: v.language, gender: v.gender, description: v.description }));
+    }
+    if (!all.size) return res.status(502).json({ error: 'Could not load voices.' });
+    return res.status(200).json({ voices: [...all.values()] });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
