@@ -5202,7 +5202,11 @@ document.addEventListener('click',function(e){
     var msgEl = makeImgMsg();   // turant jagah bana lo taaki messages ka order sahi rahe
     var prompt = entry.t.replace(/^\[Generated image\] /, '');
     var saved = entry.gen ? window.aviqoImg.get(entry.gen) : Promise.resolve(null);
-    saved.then(function(url){
+    // gallery ka code page mein neeche hai: pehle poora page load hone do
+    var ready = new Promise(function(done){
+      if(document.readyState === 'complete') done(); else window.addEventListener('load', done, { once:true });
+    });
+    ready.then(function(){ return saved; }).then(function(url){
       if(url || !window.aviqoGalleryFind) return url;
       return window.aviqoGalleryFind(prompt);   // purani chats: "Images" gallery se wapas lao
     }).catch(function(){ return null; }).then(function(url){
