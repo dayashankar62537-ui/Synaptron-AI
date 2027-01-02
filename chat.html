@@ -4393,7 +4393,14 @@ document.addEventListener('click',function(e){
     const style = /\b(digital art|oil painting|watercolou?r|photorealistic|photo-?realistic|3d render|anime style|cinematic|pixel art|low poly|isometric)\b/;
     // A request for a TEXT output (list, summary, email, a table of data...). Scene words like "on a table" do not count.
     const textTask = /^(explain|summari[sz]e|translate|write|tell|define|what|why|how)\b|\b(make|create|generate|give|prepare|build|draw)\s+(me\s+|us\s+)?(a\s+|an\s+|the\s+|some\s+|my\s+|our\s+)?(list|summary|email|essay|poem|story|article|caption|report|budget|plan|script|code|table|todo|to-do|note|notes|answer|quiz|itinerary|schedule|outline|resume|cv|letter|data)\b/;
-    if (textTask.test(t)) return false;
+    if(textTask.test(t)) return false;
+    // "New year poster "..." 9:16" ya "... photorealistic, 16:9": bina "banao" ke bhi image hai
+    const notPicture = /\b(html|css|code|website|web ?page|react|javascript|video|reel|script|ideas?|how|kaise)\b|\?\s*$/;
+    const ratio = /(^|[\s,])(1:1|16:9|9:16|4:3|3:4|4:5)\s*\.?\s*$/;
+    if(!notPicture.test(t)){
+      if(/\b(poster|banner|flyer|thumbnail|wallpaper|logo)\b/.test(t) && (/["\u201c][^"\u201d]+["\u201d]/.test(t) || ratio.test(t))) return true;
+      if(ratio.test(t) && t.split(',').length >= 3) return true;
+    }
     // "birthday card banao" is a picture, unless the user asks for code or a web page
     if (!/\b(html|css|code|website|web ?page|react|javascript)\b/.test(t) &&
         /\b(birthday|greeting|wishes|wish|invitation|shaadi|wedding|anniversary|festival|diwali|new year|eid|christmas|holi)\b/.test(t) &&
@@ -4590,7 +4597,7 @@ document.addEventListener('click',function(e){
       card.appendChild(wrap);
       const desc = document.createElement('div');
       desc.className = 'img-desc';
-      desc.textContent = m.description || '';
+      desc.textContent = String(m.description || '').replace(/\*\*|^#+\s*/gm, '');   // ** jaise nishan hatao
       card.appendChild(desc);
 
       return;
